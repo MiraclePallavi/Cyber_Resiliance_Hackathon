@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from backend.core.config import settings
-from backend.api import health
+from backend.api import health, auth
 
 app = FastAPI(title="SentiLix", version="1.0.0")
 
