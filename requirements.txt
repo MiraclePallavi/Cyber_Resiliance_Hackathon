@@ -1,0 +1,17 @@
+# SentinelAI — AI & Backend Intelligence dependencies (Developer A)
+# Platform deps (FastAPI, SQLAlchemy, etc.) will be added by Developer B.
+
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.5.0
+joblib>=1.4.0
+pydantic>=2.8.0
+sentence-transformers>=3.0.0
+faiss-cpu>=1.8.0
+
+# Dev / notebooks
+pytest>=8.3.0
+pytest-asyncio>=0.24.0
+ipython>=8.26.0
+jupyter>=1.1.0
+ruff>=0.6.0

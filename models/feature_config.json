@@ -1,0 +1,20 @@
+{
+  "version": "1.0.0",
+  "model_type": "IsolationForest",
+  "feature_columns": [
+    "duration",
+    "src_bytes",
+    "dst_bytes",
+    "packet_count",
+    "failed_auth_count",
+    "unique_dest_ips",
+    "process_spawn_count",
+    "registry_modifications",
+    "powershell_invocations",
+    "entropy_score"
+  ],
+  "contamination": 0.05,
+  "random_state": 42,
+  "anomaly_threshold": -0.5,
+  "description": "Behavioral features for network and endpoint telemetry anomaly detection"
+}

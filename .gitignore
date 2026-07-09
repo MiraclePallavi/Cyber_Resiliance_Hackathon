@@ -1,15 +1,41 @@
 # Python
 backend/.venv/
 .venv/
-
-# Python cache
 __pycache__/
 *.pyc
+*.pyo
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
 
 # Node
 frontend/node_modules/
+frontend/dist/
 
 # Environment
 .env
 backend/.env
 frontend/.env
+
+# Datasets (large files — download separately)
+datasets/raw/
+datasets/processed/
+datasets/features/
+
+# Model artifacts (regenerate via scripts/train.py)
+models/*.pkl
+models/versions/
+
+# Knowledge base generated artifacts
+knowledge_base/chunks/
+knowledge_base/embeddings/
+knowledge_base/faiss/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
