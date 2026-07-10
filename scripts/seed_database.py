@@ -1,7 +1,7 @@
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
-from backend.database.collections import assets_col, incidents_col, vulnerabilities_col, users_col
+from backend.database.collections import assets_col, incidents_col, vulnerabilities_col, users_col, behavior_profiles_col, audit_logs_col, reports_col, notifications_col
 from backend.core.security import hash_password
 from datetime import datetime, timedelta
 
@@ -86,6 +86,100 @@ def seed():
         },
     ])
     print("  3 incidents seeded")
+    behavior_profiles_col.delete_many({})
+
+    behavior_profiles_col.insert_many([
+        {
+            "asset_id": "AST-001",
+            "baseline_score": 0.94,
+            "avg_cpu": 18,
+            "avg_memory": 42,
+            "avg_network": 125,
+            "avg_login_hour": 9,
+            "last_updated": now.isoformat()
+        },
+        {
+            "asset_id": "AST-002",
+            "baseline_score": 0.91,
+            "avg_cpu": 27,
+            "avg_memory": 58,
+            "avg_network": 210,
+            "avg_login_hour": 8,
+            "last_updated": now.isoformat()
+        },
+        {
+            "asset_id": "AST-003",
+            "baseline_score": 0.89,
+            "avg_cpu": 12,
+            "avg_memory": 35,
+            "avg_network": 90,
+            "avg_login_hour": 7,
+            "last_updated": now.isoformat()
+        }
+    ])
+    audit_logs_col.delete_many({})
+
+    audit_logs_col.insert_many([
+        {
+            "incident_id": "INC-101",
+            "action": "Anomaly Detected",
+            "agent": "behavior_agent",
+            "timestamp": now.isoformat()
+        },
+        {
+            "incident_id": "INC-101",
+            "action": "MITRE Mapping Completed",
+            "agent": "mitre_agent",
+            "timestamp": now.isoformat()
+        },
+        {
+            "incident_id": "INC-102",
+            "action": "Prediction Generated",
+            "agent": "prediction_agent",
+            "timestamp": now.isoformat()
+        }
+    ])
+    reports_col.delete_many({})
+
+    reports_col.insert_many([
+        {
+            "report_id": "REP-001",
+            "title": "Daily SOC Report",
+            "generated_by": "SentinelAI",
+            "generated_at": now.isoformat(),
+            "status": "completed"
+        },
+        {
+            "report_id": "REP-002",
+            "title": "Critical Incident Summary",
+            "generated_by": "SentinelAI",
+            "generated_at": now.isoformat(),
+            "status": "completed"
+        }
+    ])
+    notifications_col.delete_many({})
+
+    notifications_col.insert_many([
+        {
+            "title": "Critical Incident Detected",
+            "severity": "critical",
+            "read": False,
+            "created_at": now.isoformat()
+        },
+        {
+            "title": "New Vulnerability Identified",
+            "severity": "high",
+            "read": False,
+            "created_at": now.isoformat()
+        },
+        {
+            "title": "Daily Report Generated",
+            "severity": "info",
+            "read": True,
+            "created_at": now.isoformat()
+        }
+    ])
+
 
     vulnerabilities_col.insert_many([
         {"cve_id":"CVE-2024-21412","asset_id":"AST-001","asset_name":"CBSE Main Server","cvss_score":9.8,"severity":"critical","description":"Windows SmartScreen bypass — RCE","patch_status":"unpatched","risk_score":9.8},

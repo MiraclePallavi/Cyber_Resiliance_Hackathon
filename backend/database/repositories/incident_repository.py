@@ -31,3 +31,6 @@ def get_counts():
 def upsert_incident(doc):
     doc.pop("_id", None)
     incidents_col.update_one({"incident_id": doc["incident_id"]}, {"$set": doc}, upsert=True)
+
+
+#can add pagination and filtering later if needed
