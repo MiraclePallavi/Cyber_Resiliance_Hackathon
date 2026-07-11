@@ -1,23 +1,23 @@
 import axios from 'axios'
 
 const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000'
+  // Ensure this matches your backend port!
+  baseURL: 'http://localhost:8000', 
+  
+  // 🔥 MANDATORY: Tells the browser to attach the HttpOnly cookies
+  withCredentials: true 
 })
 
-api.interceptors.request.use(cfg => {
-  const token = localStorage.getItem('token')
-  if (token) cfg.headers.Authorization = `Bearer ${token}`
-  return cfg
-})
-
+// If you have an interceptor in this file, update it to just reject the error 
+// so AuthContext can handle it quietly, OR delete the interceptor entirely.
 api.interceptors.response.use(
-  r => r,
-  err => {
-    if (err.response?.status === 401) {
-      localStorage.removeItem('token')
-      window.location.href = '/login'
-    }
-    return Promise.reject(err)
+  (response) => {
+    return response
+  },
+  (error) => {
+    // ❌ REMOVE ANY window.location.href = '/login' from here!
+    // Just pass the error down to the component that made the request.
+    return Promise.reject(error)
   }
 )
 
