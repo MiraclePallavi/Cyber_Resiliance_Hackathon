@@ -7,3 +7,4 @@ db = client[settings.DATABASE_NAME]
 def ping():
     client.admin.command("ping")
     return True
+
