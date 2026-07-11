@@ -1,81 +1,91 @@
-"""Isolation Forest inference."""
-
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-
+import json
+import logging
 import joblib
-import numpy as np
 import pandas as pd
+import numpy as np
+from dataclasses import dataclass
+from typing import Any
+# Framework imports
+from backend.ai.config import MODELS_DIR
+from backend.ai.feature_engineering.extractor import select_feature_matrix, load_feature_config
 
-from backend.ai.anomaly_detection.trainer import artifacts_exist
-from backend.ai.config import ENCODER_PATH, FEATURE_CONFIG_PATH, ISOLATION_FOREST_PATH, SCALER_PATH
-from backend.ai.feature_engineering.extractor import load_feature_config, select_feature_matrix
-
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
 
 @dataclass
 class LoadedModels:
-    model: object | None = None
-    scaler: object | None = None
-    config: dict = field(default_factory=dict)
+    model: Any = None
+    scaler: Any = None
+    config: dict | None = None
 
-
+# Global singleton to keep models cached in server memory
 _models = LoadedModels()
 
+def artifacts_exist() -> bool:
+    """Check if all required ML artifacts exist on the disk."""
+    return (
+        (MODELS_DIR / "isolation_forest.pkl").exists()
+        and (MODELS_DIR / "scaler.pkl").exists()
+        and (MODELS_DIR / "feature_config.json").exists()
+    )
 
 def load_models() -> LoadedModels:
-    """Load ML artifacts into memory (idempotent)."""
+    """Load model artifacts into memory safely if they exist."""
     global _models
     if _models.model is not None:
         return _models
 
+    # If files are missing, fail gracefully instead of crashing the server
     if not artifacts_exist():
-        _models.config = load_feature_config()
+        logger.warning("⚠️ Model artifacts are missing from disk! Falling back to empty configuration.")
+        try:
+            _models.config = load_feature_config()
+        except Exception:
+            _models.config = {"feature_columns": []}
         return _models
 
-    _models.model = joblib.load(ISOLATION_FOREST_PATH)
-    _models.scaler = joblib.load(SCALER_PATH)
-    encoder = joblib.load(ENCODER_PATH) if ENCODER_PATH.exists() else {}
-    _models.config = load_feature_config()
-    if encoder.get("feature_columns"):
-        _models.config["feature_columns"] = encoder["feature_columns"]
+    try:
+        _models.model = joblib.load(MODELS_DIR / "isolation_forest.pkl")
+        _models.scaler = joblib.load(MODELS_DIR / "scaler.pkl")
+        _models.config = load_feature_config()
+    except Exception as e:
+        logger.error(f"❌ Failed to load ML model binaries: {e}")
+        _models.model = None
+        _models.scaler = None
+        _models.config = {"feature_columns": []}
+
     return _models
 
-
 def predict_anomalies(features_df: pd.DataFrame) -> pd.DataFrame:
-    """Score events; falls back to heuristic scoring if model not trained."""
-    if features_df.empty:
-        return pd.DataFrame()
-
-    matrix, _ = select_feature_matrix(features_df.copy())
+    """Extract features, scale data, and execute live ML anomaly inference."""
     loaded = load_models()
-    threshold = float(loaded.config.get("anomaly_threshold", -0.5))
+    output_df = features_df.copy()
 
+    # Heuristic fallback if ML models aren't ready/trained yet
     if loaded.model is None or loaded.scaler is None:
-        # Heuristic fallback for demo before training
-        heuristic = (
-            matrix["powershell_invocations"] * 0.4
-            + matrix["failed_auth_count"] * 0.3
-            + matrix["registry_modifications"] * 0.2
-            + matrix["entropy_score"] * 0.1
-        )
-        scores = heuristic.to_numpy()
-        return pd.DataFrame(
-            {
-                "event_id": features_df["event_id"].tolist(),
-                "anomaly_score": scores,
-                "is_anomaly": scores >= 0.5,
-            }
-        )
+        logger.warning("⚠️ Running baseline fallback inference (no active ML model).")
+        output_df["anomaly_score"] = 0.0
+        output_df["is_anomaly"] = False
+        return output_df
 
-    scaled = loaded.scaler.transform(matrix)
-    raw_scores = loaded.model.decision_function(scaled)
-    predictions = loaded.model.predict(scaled)
+    try:
+        # 1. Dynamically align data to the exact columns the model was trained on
+        matrix, columns = select_feature_matrix(features_df.copy(), loaded.config)
+        
+        # 2. Scale the features using the trained StandardScaler
+        scaled_data = loaded.scaler.transform(matrix)
+        
+        # 3. Generate raw anomaly scores from the Isolation Forest
+        raw_scores = loaded.model.decision_function(scaled_data)
+        output_df["anomaly_score"] = np.round(raw_scores, 4)
+        
+        # 4. Binary predictions: Sklearn outputs -1 for anomalies, 1 for normal data
+        predictions = loaded.model.predict(scaled_data)
+        output_df["is_anomaly"] = predictions == -1
 
-    return pd.DataFrame(
-        {
-            "event_id": features_df["event_id"].tolist(),
-            "anomaly_score": np.round(raw_scores.astype(float), 4),
-            "is_anomaly": (predictions == -1) | (raw_scores < threshold),
-        }
-    )
+    except Exception as e:
+        logger.error(f"❌ Inference pipeline crash: {e}")
+        output_df["anomaly_score"] = 0.0
+        output_df["is_anomaly"] = False
+
+    return output_df
