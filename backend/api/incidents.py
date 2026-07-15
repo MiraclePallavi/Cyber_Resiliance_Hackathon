@@ -21,10 +21,21 @@ def set_status(iid: str, status: str):
     return {"status": status}
 
 @router.patch("/{iid}/recommendations/{rid}/approve")
+@router.patch("/{iid}/recommendations/{rid}/approve")
 def approve(iid: str, rid: int):
     r = approve_recommendation(iid, rid)
-    if r.matched_count == 0: raise HTTPException(404, "Not found")
-    return {"status": "approved"}
+
+    print("Matched :", r.matched_count)
+    print("Modified:", r.modified_count)
+
+    if r.matched_count == 0:
+        raise HTTPException(404, "Not found")
+
+    return {
+        "status": "approved",
+        "matched": r.matched_count,
+        "modified": r.modified_count,
+    }
 
 @router.patch("/{iid}/recommendations/{rid}/reject")
 def reject(iid: str, rid: int):
