@@ -20,8 +20,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import websocket
 from backend.core.config import settings
-from backend.api import health, auth, dashboard, incidents, assets, upload, vulnerabilities, anomaly
+from backend.api import health, auth, dashboard, incidents, assets, upload, vulnerabilities, anomaly, mitre
 from backend.websocket import events
+
 
 app = FastAPI(title="SentinelAI API", version="1.0.0")
 
@@ -46,5 +47,5 @@ app.add_middleware(
 )
 
 for r in [health.router, auth.router, dashboard.router, incidents.router,
-          assets.router, upload.router, vulnerabilities.router, anomaly.router, events.router]:
+          assets.router, upload.router, vulnerabilities.router, anomaly.router, events.router, mitre.router]:
     app.include_router(r)
