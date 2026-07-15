@@ -1,6 +1,9 @@
 import { Routes, Route } from 'react-router-dom'
-import Sidebar from '../components/layout/Sidebar'
-import Overview from './Overview'
+import Sidebar         from '../components/layout/Sidebar'
+import Overview        from './Overview'
+import Incidents       from './Incidents'
+import IncidentDetails from './IncidentDetail'
+import Assets          from './Assets'
 
 const Placeholder = ({ name }) => (
   <div className="p-8">
@@ -15,15 +18,16 @@ export default function Dashboard() {
       <Sidebar />
       <main className="flex-1 overflow-y-auto">
         <Routes>
-          <Route path="/"            element={<Overview />} />
-          <Route path="/incidents"   element={<Placeholder name="Incidents" />} />
-          <Route path="/mitre"       element={<Placeholder name="MITRE ATT&CK" />} />
-          <Route path="/copilot"     element={<Placeholder name="AI Copilot" />} />
-          <Route path="/assets"      element={<Placeholder name="Assets" />} />
-          <Route path="/threatintel" element={<Placeholder name="Threat Intelligence" />} />
-          <Route path="/simulator"   element={<Placeholder name="Attack Replay" />} />
-          <Route path="/reports"     element={<Placeholder name="Reports" />} />
-          <Route path="*"            element={<Placeholder name="Page Not Found" />} />
+          <Route path="/"              element={<Overview />} />
+          <Route path="/incidents"     element={<Incidents />} />
+          <Route path="/incidents/:id" element={<IncidentDetails />} />
+          <Route path="/assets"        element={<Assets />} />
+          <Route path="/mitre"         element={<Placeholder name="MITRE ATT&CK" />} />
+          <Route path="/copilot"       element={<Placeholder name="AI Copilot" />} />
+          <Route path="/threatintel"   element={<Placeholder name="Threat Intelligence" />} />
+          <Route path="/simulator"     element={<Placeholder name="Attack Replay" />} />
+          <Route path="/reports"       element={<Placeholder name="Reports" />} />
+          <Route path="*"              element={<Placeholder name="Page Not Found" />} />
         </Routes>
       </main>
     </div>
