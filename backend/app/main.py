@@ -31,6 +31,7 @@ from backend.api import (
     anomaly,
     mitre,
     copilot,
+    simulator,
 )
 from backend.websocket import events
 
@@ -69,5 +70,6 @@ for r in [
     events.router,
     mitre.router,
     copilot.router,
+    simulator.router,
 ]:
     app.include_router(r)

@@ -63,7 +63,7 @@ class Citation(BaseModel):
     title: str | None = None
     url: str | None = None
     snippet: str | None = None
-
+    score: float = 0.0
 
 class EvidenceItem(BaseModel):
     id: str
@@ -95,6 +95,7 @@ class Prediction(BaseModel):
     next_step: str
     confidence: float = Field(ge=0.0, le=1.0)
     estimated_time_minutes: int = 15
+    predicted_techniques: list[str] = Field(default_factory=list)
 
 
 class Recommendation(BaseModel):

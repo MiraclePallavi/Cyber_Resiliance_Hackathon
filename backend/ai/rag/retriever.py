@@ -16,6 +16,9 @@ def retrieve_context(query: str, *, top_k: int = 3) -> list[Citation]:
                 source=str(hit.get("source") or "knowledge_base"),
                 ref=str(hit.get("ref") or hit.get("id") or ""),
                 snippet=str(hit.get("text") or "")[:280],
+                score=float(hit.get("score", 0.0)),
             )
         )
     return citations
+
+        
