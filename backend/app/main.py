@@ -32,6 +32,7 @@ from backend.api import (
     mitre,
     copilot,
     simulator,
+    reports,
 )
 from backend.websocket import events
 
@@ -71,5 +72,6 @@ for r in [
     mitre.router,
     copilot.router,
     simulator.router,
+    reports.router,
 ]:
     app.include_router(r)

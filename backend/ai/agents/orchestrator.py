@@ -3,20 +3,20 @@ Central AI orchestration pipeline.
 
 Pipeline
 
-Behavior
-    ↓
-MITRE Mapping
-    ↓
+Behavior Analysis
+        ↓
+MITRE ATT&CK Mapping
+        ↓
 Threat Intelligence Retrieval (RAG)
-    ↓
-LLM Explanation
-    ↓
-Attack Prediction
-    ↓
-Recommendation Generation
-    ↓
-Confidence Fusion
-    ↓
+        ↓
+AI Explanation
+        ↓
+Attack Progression Prediction
+        ↓
+Response Recommendation Generation
+        ↓
+Decision Engine
+        ↓
 Persist Incident
 """
 
@@ -27,153 +27,229 @@ from datetime import datetime
 from backend.ai.mitre.mapper import map_behaviors
 from backend.ai.prediction.engine import predict_next_step
 from backend.ai.rag.generator import explain_incident
-from backend.ai.rag.retriever import retrieve_context as retrieve
+from backend.ai.rag.retriever import retrieve_context
 from backend.ai.recommendation.engine import generate_recommendations
-from backend.database.repositories.incident_repository import upsert_incident
+
+from backend.ai.explainability.decision_engine import (
+    compute_confidence,
+    severity_from_scores,
+    build_decision_engine_output,
+)
+
+from backend.ai.schemas import (
+    ThreatIntelligence,
+)
+
+from backend.database.repositories.incident_repository import (
+    upsert_incident,
+)
 
 
-# ----------------------------------------------------------------------
-# Confidence weights
-# ----------------------------------------------------------------------
+# ============================================================
+# Helpers
+# ============================================================
 
-CONFIDENCE_WEIGHTS = {
-    "behavior": 0.35,
-    "mitre": 0.20,
-    "rag": 0.20,
-    "prediction": 0.10,
-    "criticality": 0.15,
-}
+DEFAULT_BEHAVIORS = [
+    "powershell",
+    "credential",
+]
 
 
-# ----------------------------------------------------------------------
-# Pipeline
-# ----------------------------------------------------------------------
-
-def run_pipeline(incident: dict) -> dict:
+def _append_audit(
+    audit_trail: list,
+    *,
+    agent: str,
+    action: str,
+    confidence: float,
+    output: dict,
+    timestamp: str,
+) -> None:
     """
-    Execute the complete AI analysis pipeline.
+    Append a standardized audit entry.
+    """
+
+    audit_trail.append(
+        {
+            "step": len(audit_trail) + 1,
+            "agent": agent,
+            "action": action,
+            "confidence": round(confidence, 3),
+            "output": output,
+            "timestamp": timestamp,
+        }
+    )
+
+
+def _estimate_mitre_confidence(
+    technique_count: int,
+) -> float:
+    """
+    Simple heuristic until a learned confidence model exists.
+    """
+
+    return min(
+        1.0,
+        0.55 + technique_count * 0.10,
+    )
+
+
+def _estimate_rag_confidence(
+    retrieved_docs,
+) -> float:
+    """
+    Estimate confidence of retrieved intelligence.
+
+    NOTE:
+    This intentionally does NOT interpret FAISS
+    distances as probabilities.
+    """
+
+    if not retrieved_docs:
+        return 0.50
+
+    if len(retrieved_docs) >= 5:
+        return 0.90
+
+    if len(retrieved_docs) >= 3:
+        return 0.85
+
+    return 0.75
+
+
+# ============================================================
+# Main Pipeline
+# ============================================================
+
+def run_pipeline(
+    incident: dict,
+) -> dict:
+    """
+    Execute the complete SentinelAI pipeline.
     """
 
     now = datetime.utcnow()
 
-    audit_trail = list(incident.get("audit_trail", []))
+    audit_trail = list(
+        incident.get(
+            "audit_trail",
+            [],
+        )
+    )
 
-    # ==============================================================
-    # Behavior → MITRE
-    # ==============================================================
+    # ============================================================
+    # Behavior → MITRE Mapping
+    # ============================================================
 
     behaviors = incident.get(
         "detected_behaviors",
-        ["powershell", "credential"],
+        DEFAULT_BEHAVIORS,
     )
 
-    mapped = map_behaviors(behaviors)
+    mapped = map_behaviors(
+        behaviors,
+    )
 
     mitre_ids = (
-        [tech["id"] for tech in mapped]
-        or incident.get("mitre_techniques", [])
+        [t["id"] for t in mapped]
+        or incident.get(
+            "mitre_techniques",
+            [],
+        )
     )
 
-    mitre_confidence = min(1.0, 0.55 + 0.10 * len(mitre_ids))
-
-    audit_trail.append(
-        {
-            "step": len(audit_trail) + 1,
-            "agent": "mitre_agent",
-            "action": "MITRE ATT&CK Mapping",
-            "confidence": round(mitre_confidence, 3),
-            "output": {
-                "techniques": mitre_ids,
-            },
-            "timestamp": now.isoformat(),
-        }
+    mitre_confidence = _estimate_mitre_confidence(
+        len(mitre_ids),
     )
 
-    # ==============================================================
-    # RAG Retrieval
-    # ==============================================================
+    _append_audit(
+        audit_trail,
+        agent="mitre_agent",
+        action="MITRE ATT&CK Mapping",
+        confidence=mitre_confidence,
+        output={
+            "techniques": mitre_ids,
+        },
+        timestamp=now.isoformat(),
+    )
 
-    query = " ".join(mitre_ids) + " " + incident.get("title", "")
+    # ============================================================
+    # Threat Intelligence Retrieval (RAG)
+    # ============================================================
 
-    retrieved_docs = retrieve(
+    query = (
+        " ".join(mitre_ids)
+        + " "
+        + incident.get("title", "")
+    ).strip()
+
+    retrieved_docs = retrieve_context(
         query=query,
         top_k=5,
     )
 
-    rag_confidence = 0.50
-
-    if retrieved_docs:
-        rag_confidence = max(
-            0.0,min(
-                1.0,
-                1.0/(1.0+retrieved_docs[0].score)
-            ),
-        )
-        
-
-    audit_trail.append(
-        {
-            "step": len(audit_trail) + 1,
-            "agent": "rag_agent",
-            "action": "Threat Intelligence Retrieved",
-            "confidence": round(rag_confidence, 3),
-            "output": {
-                "documents": len(retrieved_docs),
-            },
-            "timestamp": now.isoformat(),
-        }
+    rag_confidence = _estimate_rag_confidence(
+        retrieved_docs,
     )
 
-    # ==============================================================
-    # AI Explanation
-    # ==============================================================
+    _append_audit(
+        audit_trail,
+        agent="rag_agent",
+        action="Threat Intelligence Retrieved",
+        confidence=rag_confidence,
+        output={
+            "documents": len(retrieved_docs),
+        },
+        timestamp=now.isoformat(),
+    )
 
-    enriched = {
+    # ============================================================
+    # AI Explanation
+    # ============================================================
+
+    enriched_incident = {
         **incident,
         "mitre_techniques": mitre_ids,
     }
 
     explanation = explain_incident(
-        enriched,
+        enriched_incident,
         retrieved_docs,
     )
 
-    audit_trail.append(
-        {
-            "step": len(audit_trail) + 1,
-            "agent": "rag_agent",
-            "action": "Explanation Generated",
-            "confidence": round(rag_confidence, 3),
-            "output": {
-                "characters": len(explanation),
-            },
-            "timestamp": now.isoformat(),
-        }
+    _append_audit(
+        audit_trail,
+        agent="rag_agent",
+        action="AI Explanation Generated",
+        confidence=rag_confidence,
+        output={
+            "characters": len(explanation),
+        },
+        timestamp=now.isoformat(),
     )
 
-    # ==============================================================
-    # Prediction
-    # ==============================================================
+    # ============================================================
+    # Attack Progression Prediction
+    # ============================================================
 
     prediction = predict_next_step(
         mitre_techniques=mitre_ids,
-        campaign=incident.get("campaign"),
+        campaign=incident.get(
+            "campaign",
+        ),
     )
 
-    audit_trail.append(
-        {
-            "step": len(audit_trail) + 1,
-            "agent": "prediction_agent",
-            "action": "Attack Progression Predicted",
-            "confidence": prediction.confidence,
-            "output": prediction.model_dump(),
-            "timestamp": now.isoformat(),
-        }
+    _append_audit(
+        audit_trail,
+        agent="prediction_agent",
+        action="Attack Progression Predicted",
+        confidence=prediction.confidence,
+        output=prediction.model_dump(),
+        timestamp=now.isoformat(),
     )
 
-    # ==============================================================
-    # Recommendations
-    # ==============================================================
+    # ============================================================
+    # Recommendation Engine
+    # ============================================================
 
     recommendations = generate_recommendations(
         mitre_technique_ids=mitre_ids,
@@ -184,63 +260,124 @@ def run_pipeline(incident: dict) -> dict:
         incident_id=incident["incident_id"],
     )
 
-    audit_trail.append(
-        {
-            "step": len(audit_trail) + 1,
-            "agent": "recommendation_agent",
-            "action": "Response Recommendations Generated",
-            "confidence": 0.90,
-            "output": {
-                "recommendations": len(recommendations),
-            },
-            "timestamp": now.isoformat(),
-        }
+    _append_audit(
+        audit_trail,
+        agent="recommendation_agent",
+        action="Response Recommendations Generated",
+        confidence=0.90,
+        output={
+            "recommendations": len(recommendations),
+        },
+        timestamp=now.isoformat(),
     )
 
-    # ==============================================================
-    # Confidence Fusion
-    # ==============================================================
+    # ============================================================
+    # Decision Engine
+    # ============================================================
+    threat_intel = ThreatIntelligence(
+    matched_campaign=incident.get("campaign"),
+    confidence=rag_confidence,
+    known_targets=[],
+    references=retrieved_docs,
+)
 
-    criticality_score = (
-        1.0
-        if incident.get("asset_criticality") == "critical"
-        else 0.7
+    confidence = compute_confidence(
+        behavior_score=incident.get(
+            "behavior_score",
+            0.70,
+        ),
+        mitre_confidence=mitre_confidence,
+        threat_intel=threat_intel,
+        prediction=prediction,
+        asset_criticality=incident.get(
+            "asset_criticality",
+            "medium",
+        ),
     )
 
-    final_confidence = round(
-        CONFIDENCE_WEIGHTS["behavior"]
-        * incident.get("behavior_score", 0.70)
-        + CONFIDENCE_WEIGHTS["mitre"]
-        * mitre_confidence
-        + CONFIDENCE_WEIGHTS["rag"]
-        * rag_confidence
-        + CONFIDENCE_WEIGHTS["prediction"]
-        * prediction.confidence
-        + CONFIDENCE_WEIGHTS["criticality"]
-        * criticality_score,
-        3,
+    severity = severity_from_scores(
+        confidence,
     )
 
-    # ==============================================================
+    decision = build_decision_engine_output(
+        confidence=confidence,
+        severity=severity,
+        mitre_ids=mitre_ids,
+        campaign=incident.get("campaign"),
+        prediction=prediction,
+    )
+
+    _append_audit(
+        audit_trail,
+        agent="decision_engine",
+        action="Risk Assessment Completed",
+        confidence=confidence.overall,
+        output={
+            "severity": severity.value,
+            "confidence": confidence.overall,
+            "confidence_label": decision.confidence_label,
+            "conflicting_evidence": decision.conflicting_evidence,
+        },
+        timestamp=now.isoformat(),
+    )
+
+    # ============================================================
     # Final Incident
-    # ==============================================================
+    # ============================================================
 
     final_incident = {
         **incident,
-        "mitre_techniques": mitre_ids,
+
+        # -----------------------------
+        # AI Outputs
+        # -----------------------------
+        "severity": severity.value,
+
+        "confidence": confidence.overall,
+
+        "confidence_breakdown": confidence.model_dump(),
+
+        "decision": decision.model_dump(),
+
         "ai_explanation": explanation,
+
+        # -----------------------------
+        # MITRE
+        # -----------------------------
+        "mitre_techniques": mitre_ids,
+
+        # -----------------------------
+        # Prediction
+        # -----------------------------
         "prediction": prediction.next_step,
+
         "prediction_confidence": prediction.confidence,
+
         "predicted_techniques": prediction.predicted_techniques,
-        "confidence": final_confidence,
+
+        
+
+        # -----------------------------
+        # Recommendations
+        # -----------------------------
         "recommendations": [
             recommendation.model_dump()
             for recommendation in recommendations
         ],
+
+        # -----------------------------
+        # Audit Trail
+        # -----------------------------
         "audit_trail": audit_trail,
+
+        # -----------------------------
+        # Metadata
+        # -----------------------------
         "updated_at": now.isoformat(),
     }
 
-    upsert_incident(final_incident)
+    upsert_incident(
+        final_incident,
+    )
 
     return final_incident

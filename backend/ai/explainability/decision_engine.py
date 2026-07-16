@@ -1,4 +1,11 @@
-"""Weighted confidence and decision engine (handbook Ch. 12)."""
+"""Central AI decision engine for SentinelAI.
+
+Responsible for:
+- Computing overall AI confidence
+- Determining incident severity
+- Detecting conflicting evidence
+- Producing an explainable decision summary
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,10 @@ from backend.ai.schemas import (
 )
 
 
+# -------------------------------------------------------------------
+# Asset criticality mapping
+# -------------------------------------------------------------------
+
 CRITICALITY_SCORES = {
     "critical": 0.95,
     "high": 0.80,
@@ -20,6 +31,26 @@ CRITICALITY_SCORES = {
 }
 
 
+# -------------------------------------------------------------------
+# Confidence label
+# -------------------------------------------------------------------
+
+def confidence_label(score: float) -> str:
+    if score >= 0.90:
+        return "Very High"
+    if score >= 0.75:
+        return "High"
+    if score >= 0.55:
+        return "Medium"
+    if score >= 0.35:
+        return "Low"
+    return "Very Low"
+
+
+# -------------------------------------------------------------------
+# Confidence computation
+# -------------------------------------------------------------------
+
 def compute_confidence(
     behavior_score: float,
     mitre_confidence: float,
@@ -27,8 +58,20 @@ def compute_confidence(
     prediction: Prediction | None,
     asset_criticality: str,
 ) -> ConfidenceBreakdown:
-    asset_score = CRITICALITY_SCORES.get(asset_criticality.lower(), 0.5)
-    prediction_score = prediction.confidence if prediction else 0.5
+    """
+    Compute weighted confidence across all AI modules.
+    """
+
+    asset_score = CRITICALITY_SCORES.get(
+        asset_criticality.lower(),
+        0.5,
+    )
+
+    prediction_score = (
+        prediction.confidence
+        if prediction
+        else 0.5
+    )
 
     overall = (
         CONFIDENCE_WEIGHTS["behavior"] * behavior_score
@@ -38,8 +81,10 @@ def compute_confidence(
         + CONFIDENCE_WEIGHTS["asset_criticality"] * asset_score
     )
 
+    overall = max(0.0, min(overall, 1.0))
+
     return ConfidenceBreakdown(
-        overall=round(min(max(overall, 0.0), 1.0), 2),
+        overall=round(overall, 2),
         behavior=round(behavior_score, 2),
         mitre=round(mitre_confidence, 2),
         threat_intel=round(threat_intel.confidence, 2),
@@ -48,35 +93,129 @@ def compute_confidence(
     )
 
 
-def severity_from_scores(behavior_score: float, asset_criticality: str) -> Severity:
-    asset_score = CRITICALITY_SCORES.get(asset_criticality.lower(), 0.5)
-    risk = behavior_score * asset_score
-    if risk >= 0.75:
+# -------------------------------------------------------------------
+# Severity calculation
+# -------------------------------------------------------------------
+
+def severity_from_scores(
+    confidence: ConfidenceBreakdown,
+) -> Severity:
+    """
+    Determine incident severity using overall AI confidence.
+    """
+
+    score = confidence.overall
+
+    if score >= 0.85:
         return Severity.CRITICAL
-    if risk >= 0.55:
+
+    if score >= 0.70:
         return Severity.HIGH
-    if risk >= 0.35:
+
+    if score >= 0.50:
         return Severity.MEDIUM
+
     return Severity.LOW
 
 
-def build_decision_engine_output(
+# -------------------------------------------------------------------
+# AI explanation
+# -------------------------------------------------------------------
+
+def build_explanation(
+    confidence: ConfidenceBreakdown,
+    mitre_ids: list[str],
+    campaign: str | None,
+) -> str:
+    reasons = []
+
+    if confidence.behavior >= 0.80:
+        reasons.append("strong behavioural anomaly detected")
+
+    if confidence.mitre >= 0.80 and mitre_ids:
+        reasons.append(
+            f"mapped to {len(mitre_ids)} MITRE ATT&CK technique(s)"
+        )
+
+    if campaign:
+        reasons.append(
+            f"matched threat intelligence for {campaign}"
+        )
+
+    if confidence.prediction >= 0.80:
+        reasons.append(
+            "high-confidence attack progression prediction"
+        )
+
+    if not reasons:
+        return (
+            "Decision based on available behavioural evidence "
+            "and threat intelligence."
+        )
+
+    return (
+        "High confidence because "
+        + ", ".join(reasons)
+        + "."
+    )
+
+
+# -------------------------------------------------------------------
+# Conflict detection
+# -------------------------------------------------------------------
+
+def detect_conflicting_evidence(
     behavior_score: float,
+    mitre_ids: list[str],
+    campaign: str | None,
+    prediction: Prediction | None,
+) -> bool:
+
+    if behavior_score >= 0.85 and not mitre_ids:
+        return True
+
+    if prediction and prediction.confidence >= 0.85 and campaign is None:
+        return True
+
+    if behavior_score <= 0.30 and campaign:
+        return True
+
+    return False
+
+
+# -------------------------------------------------------------------
+# Decision output
+# -------------------------------------------------------------------
+
+def build_decision_engine_output(
+    confidence: ConfidenceBreakdown,
     severity: Severity,
     mitre_ids: list[str],
     campaign: str | None,
     prediction: Prediction | None,
 ) -> DecisionEngineOutput:
-    behavior_high = behavior_score >= 0.7
-    mitre_low = len(mitre_ids) == 0
-    intel_high = campaign is not None
-    conflicting = behavior_high and mitre_low and intel_high
+    """
+    Produce the final AI decision summary.
+    """
 
     return DecisionEngineOutput(
-        behavior_score=round(behavior_score, 2),
+        behavior_score=confidence.behavior,
         severity=severity,
         mitre=mitre_ids,
         campaign=campaign,
         prediction=prediction.next_step if prediction else None,
-        conflicting_evidence=conflicting,
+        conflicting_evidence=detect_conflicting_evidence(
+            confidence.behavior,
+            mitre_ids,
+            campaign,
+            prediction,
+        ),
+        explanation=build_explanation(
+            confidence,
+            mitre_ids,
+            campaign,
+        ),
+        confidence_label=confidence_label(
+            confidence.overall
+        ),
     )

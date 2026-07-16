@@ -17,7 +17,8 @@ from backend.ai.rag.embedder import embed_texts
 class VectorStore:
 
     def __init__(self) -> None:
-        self.index: faiss.IndexFlatL2 | None = None
+        # faiss.read_index may return different Index types, use the base Index type
+        self.index: faiss.Index | None = None
         self.documents: list[dict] = []
         self._loaded = False
 

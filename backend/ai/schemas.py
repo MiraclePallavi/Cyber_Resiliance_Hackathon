@@ -110,12 +110,16 @@ class Recommendation(BaseModel):
 
 
 class DecisionEngineOutput(BaseModel):
-    behavior_score: float = Field(ge=0.0, le=1.0)
+    behavior_score: float
     severity: Severity
-    mitre: list[str] = Field(default_factory=list)
+    mitre: list[str]
     campaign: str | None = None
     prediction: str | None = None
     conflicting_evidence: bool = False
+
+    # New fields
+    explanation: str
+    confidence_label: str
 
 
 class AuditEntry(BaseModel):
