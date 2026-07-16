@@ -1,3 +1,7 @@
+// 
+
+
+
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
@@ -59,12 +63,12 @@ export default function Incidents() {
                   <span className="block truncate">{inc.title}</span>
                 </td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${SEV[inc.severity] || ''}`}>
+                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${SEV[inc.severity?.toLowerCase()] || ''}`}>
                     {inc.severity?.toUpperCase()}
                   </span>
                 </td>
                 <td className="px-4 py-3">
-                  <span className={`text-xs px-2 py-0.5 rounded-full ${STATUS[inc.status] || ''}`}>
+                  <span className={`text-xs px-2 py-0.5 rounded-full ${STATUS[inc.status?.toLowerCase()] || ''}`}>
                     {inc.status}
                   </span>
                 </td>
