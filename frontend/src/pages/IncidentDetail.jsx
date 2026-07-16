@@ -44,11 +44,11 @@ export default function IncidentDetail() {
   })
 
   const approve = useMutation({
-    mutationFn: (recId) => api.patch(`/recommendations/${id}/${recId}/approve`),
+    mutationFn: (recId) => api.patch(`/incidents/${id}/recommendations/${recId}/approve`),
     onSuccess: () => qc.invalidateQueries(['incident', id]),
   })
   const reject = useMutation({
-    mutationFn: (recId) => api.patch(`/recommendations/${id}/${recId}/reject`),
+    mutationFn: (recId) => api.patch(`/incidents/${id}/recommendations/${recId}/reject`),
     onSuccess: () => qc.invalidateQueries(['incident', id]),
   })
 

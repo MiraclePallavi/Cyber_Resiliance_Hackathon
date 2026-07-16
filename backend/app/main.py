@@ -20,7 +20,18 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 import websocket
 from backend.core.config import settings
-from backend.api import health, auth, dashboard, incidents, assets, upload, vulnerabilities, anomaly, mitre
+from backend.api import (
+    health,
+    auth,
+    dashboard,
+    incidents,
+    assets,
+    upload,
+    vulnerabilities,
+    anomaly,
+    mitre,
+    copilot,
+)
 from backend.websocket import events
 
 
@@ -46,6 +57,17 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-for r in [health.router, auth.router, dashboard.router, incidents.router,
-          assets.router, upload.router, vulnerabilities.router, anomaly.router, events.router, mitre.router]:
+for r in [
+    health.router,
+    auth.router,
+    dashboard.router,
+    incidents.router,
+    assets.router,
+    upload.router,
+    vulnerabilities.router,
+    anomaly.router,
+    events.router,
+    mitre.router,
+    copilot.router,
+]:
     app.include_router(r)
