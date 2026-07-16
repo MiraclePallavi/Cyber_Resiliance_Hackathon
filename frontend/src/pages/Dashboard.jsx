@@ -4,6 +4,10 @@ import Overview        from './Overview'
 import Incidents       from './Incidents'
 import IncidentDetails from './IncidentDetail'
 import Assets          from './Assets'
+import Mitre           from './Mitre'
+import Copilot         from './Copilot'
+import Simulator       from './Simulator'
+import Reports         from './Reports'
 
 const Placeholder = ({ name }) => (
   <div className="p-8">
@@ -22,11 +26,11 @@ export default function Dashboard() {
           <Route path="/incidents"     element={<Incidents />} />
           <Route path="/incidents/:id" element={<IncidentDetails />} />
           <Route path="/assets"        element={<Assets />} />
-          <Route path="/mitre"         element={<Placeholder name="MITRE ATT&CK" />} />
-          <Route path="/copilot"       element={<Placeholder name="AI Copilot" />} />
+          <Route path="/mitre"         element={<Mitre />} />
+          <Route path="/copilot"       element={<Copilot />} />
+          <Route path="/simulator"     element={<Simulator />} />
+          <Route path="/reports"       element={<Reports />} />
           <Route path="/threatintel"   element={<Placeholder name="Threat Intelligence" />} />
-          <Route path="/simulator"     element={<Placeholder name="Attack Replay" />} />
-          <Route path="/reports"       element={<Placeholder name="Reports" />} />
           <Route path="*"              element={<Placeholder name="Page Not Found" />} />
         </Routes>
       </main>
