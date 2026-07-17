@@ -64,6 +64,9 @@ class Citation(BaseModel):
     url: str | None = None
     snippet: str | None = None
     score: float = 0.0
+    content: str | None = None
+
+    
 
 class EvidenceItem(BaseModel):
     id: str

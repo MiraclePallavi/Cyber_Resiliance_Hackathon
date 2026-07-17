@@ -1,25 +1,17 @@
 from fastapi import APIRouter, HTTPException
 
 from backend.ai.agents.orchestrator import run_pipeline
+from backend.ai.replay.recorder import ReplayRecorder
 from backend.database.repositories.incident_repository import get_by_id
 
 router = APIRouter(
     prefix="/simulator",
-    tags=["simulator"],
+    tags=["Simulator"],
 )
 
 
 @router.post("/replay/{incident_id}")
 def replay_incident(incident_id: str):
-    """
-    Replay an existing incident through the complete AI pipeline.
-
-    Useful for:
-    - Demo
-    - Testing
-    - Benchmarking
-    - Re-running analysis after updating AI models
-    """
 
     incident = get_by_id(incident_id)
 
@@ -29,18 +21,36 @@ def replay_incident(incident_id: str):
             detail="Incident not found",
         )
 
-    # Remove MongoDB ObjectId
     incident.pop("_id", None)
 
-    result = run_pipeline(incident)
+    recorder = ReplayRecorder()
+
+    result = run_pipeline(
+        incident=incident,
+        recorder=recorder,
+    )
 
     return {
-        "message": "Pipeline executed successfully",
+        "message": "Replay completed",
+
         "incident_id": incident_id,
-        "confidence": result["confidence"],
+
         "prediction": result["prediction"],
+
+        "confidence": result["confidence"],
+
         "prediction_confidence": result["prediction_confidence"],
-        "recommendations": len(result["recommendations"]),
+
+        "recommendations": result["recommendations"],
+
         "mitre_techniques": result["mitre_techniques"],
-        "audit_steps": len(result["audit_trail"]),
+
+        "pipeline": result["pipeline"],
+
+        "audit_trail": result["audit_trail"],
+
+        "summary": {
+            "steps": len(result["pipeline"]),
+            "audit_steps": len(result["audit_trail"]),
+        },
     }

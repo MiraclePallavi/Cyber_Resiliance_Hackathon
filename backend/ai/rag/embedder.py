@@ -1,4 +1,6 @@
-"""Embedding generation (lazy-loads sentence-transformers)."""
+"""
+Embedding generation (lazy-loads sentence-transformers).
+"""
 
 from __future__ import annotations
 
@@ -17,9 +19,18 @@ def _get_model():
 
 
 def embed_texts(texts: list[str]) -> "np.ndarray":
-    if not texts:
-        import numpy as np
+    import numpy as np
 
-        return np.array([])
+    if not texts:
+        return np.array([], dtype=np.float32)
+
     model = _get_model()
-    return model.encode(texts, show_progress_bar=False)
+
+    embeddings = model.encode(
+        texts,
+        show_progress_bar=False,
+        convert_to_numpy=True,      # <-- Important
+        normalize_embeddings=True,  # Optional but recommended for cosine similarity
+    )
+
+    return np.asarray(embeddings, dtype=np.float32)

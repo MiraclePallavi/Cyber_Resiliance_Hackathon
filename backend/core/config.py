@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     MONGODB_URI: str
     DATABASE_NAME: str
     SECRET_KEY: str
-
+    GROQ_API_KEY: str
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440
     FRONTEND_URL: str = "http://localhost:5173"

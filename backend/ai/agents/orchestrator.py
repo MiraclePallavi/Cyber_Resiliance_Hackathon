@@ -29,11 +29,12 @@ from backend.ai.prediction.engine import predict_next_step
 from backend.ai.rag.generator import explain_incident
 from backend.ai.rag.retriever import retrieve_context
 from backend.ai.recommendation.engine import generate_recommendations
+from backend.ai.replay.recorder import ReplayRecorder
 
 from backend.ai.explainability.decision_engine import (
+    build_decision_engine_output,
     compute_confidence,
     severity_from_scores,
-    build_decision_engine_output,
 )
 
 from backend.ai.schemas import (
@@ -43,7 +44,6 @@ from backend.ai.schemas import (
 from backend.database.repositories.incident_repository import (
     upsert_incident,
 )
-
 
 # ============================================================
 # Helpers
@@ -122,9 +122,16 @@ def _estimate_rag_confidence(
 
 def run_pipeline(
     incident: dict,
+    recorder: ReplayRecorder | None = None,
 ) -> dict:
     """
     Execute the complete SentinelAI pipeline.
+
+    When a ReplayRecorder is supplied,
+    every AI stage is recorded for the
+    Attack Replay Simulator.
+
+    Existing endpoints remain unaffected.
     """
 
     now = datetime.utcnow()
@@ -137,8 +144,11 @@ def run_pipeline(
     )
 
     # ============================================================
-    # Behavior → MITRE Mapping
+    # Behavior Analysis + MITRE Mapping
     # ============================================================
+
+    if recorder:
+        recorder.start("Behavior Analysis")
 
     behaviors = incident.get(
         "detected_behaviors",
@@ -150,7 +160,7 @@ def run_pipeline(
     )
 
     mitre_ids = (
-        [t["id"] for t in mapped]
+        [technique["id"] for technique in mapped]
         or incident.get(
             "mitre_techniques",
             [],
@@ -167,14 +177,30 @@ def run_pipeline(
         action="MITRE ATT&CK Mapping",
         confidence=mitre_confidence,
         output={
+            "behaviors": behaviors,
             "techniques": mitre_ids,
         },
         timestamp=now.isoformat(),
     )
 
+    if recorder:
+        recorder.finish(
+            details={
+                "behaviors": behaviors,
+                "mitre_techniques": mitre_ids,
+                "confidence": round(
+                    mitre_confidence,
+                    3,
+                ),
+            }
+        )
+
     # ============================================================
     # Threat Intelligence Retrieval (RAG)
     # ============================================================
+        if recorder:
+
+            recorder.start("Threat Intelligence Retrieval")
 
     query = (
         " ".join(mitre_ids)
@@ -198,13 +224,29 @@ def run_pipeline(
         confidence=rag_confidence,
         output={
             "documents": len(retrieved_docs),
+            "query": query,
         },
         timestamp=now.isoformat(),
     )
 
+    if recorder:
+        recorder.finish(
+            details={
+                "query": query,
+                "documents": len(retrieved_docs),
+                "confidence": round(
+                    rag_confidence,
+                    3,
+                ),
+            }
+        )
+
     # ============================================================
     # AI Explanation
     # ============================================================
+
+    if recorder:
+        recorder.start("AI Explanation")
 
     enriched_incident = {
         **incident,
@@ -227,9 +269,21 @@ def run_pipeline(
         timestamp=now.isoformat(),
     )
 
+    if recorder:
+        recorder.finish(
+            details={
+                "model": "llama-3.3-70b",
+                "characters": len(explanation),
+                "sources_used": len(retrieved_docs),
+            }
+        )
+
     # ============================================================
     # Attack Progression Prediction
     # ============================================================
+
+    if recorder:
+        recorder.start("Attack Progression Prediction")
 
     prediction = predict_next_step(
         mitre_techniques=mitre_ids,
@@ -247,9 +301,24 @@ def run_pipeline(
         timestamp=now.isoformat(),
     )
 
+    if recorder:
+        recorder.finish(
+            details={
+                "prediction": prediction.next_step,
+                "confidence": round(
+                    prediction.confidence,
+                    3,
+                ),
+                "predicted_techniques": prediction.predicted_techniques,
+            }
+        )
+
     # ============================================================
     # Recommendation Engine
     # ============================================================
+
+    if recorder:
+        recorder.start("Recommendation Engine")
 
     recommendations = generate_recommendations(
         mitre_technique_ids=mitre_ids,
@@ -271,15 +340,30 @@ def run_pipeline(
         timestamp=now.isoformat(),
     )
 
+    if recorder:
+        recorder.finish(
+            details={
+                "generated": len(recommendations),
+                "asset_criticality": incident.get(
+                    "asset_criticality",
+                    "medium",
+                ),
+            }
+        )
+
     # ============================================================
     # Decision Engine
     # ============================================================
+    if recorder:
+     
+     recorder.start("Decision Engine")
+
     threat_intel = ThreatIntelligence(
-    matched_campaign=incident.get("campaign"),
-    confidence=rag_confidence,
-    known_targets=[],
-    references=retrieved_docs,
-)
+        matched_campaign=incident.get("campaign"),
+        confidence=rag_confidence,
+        known_targets=[],
+        references=retrieved_docs,
+    )
 
     confidence = compute_confidence(
         behavior_score=incident.get(
@@ -321,60 +405,79 @@ def run_pipeline(
         timestamp=now.isoformat(),
     )
 
-    # ============================================================
-    # Final Incident
-    # ============================================================
+    if recorder:
+        recorder.finish(
+            details={
+                "severity": severity.value,
+                "overall_confidence": round(
+                    confidence.overall,
+                    3,
+                ),
+                "confidence_label": decision.confidence_label,
+                "campaign": incident.get("campaign"),
+            }
+        )
 
-    final_incident = {
+    # ============================================================
+    # Build Final Incident
+    # ============================================================
+        final_incident = {
         **incident,
 
-        # -----------------------------
-        # AI Outputs
-        # -----------------------------
+        # ------------------------------------------------
+        # Decision Engine Output
+        # ------------------------------------------------
         "severity": severity.value,
-
         "confidence": confidence.overall,
-
         "confidence_breakdown": confidence.model_dump(),
-
         "decision": decision.model_dump(),
 
+        # ------------------------------------------------
+        # AI Explanation
+        # ------------------------------------------------
         "ai_explanation": explanation,
 
-        # -----------------------------
+        # ------------------------------------------------
         # MITRE
-        # -----------------------------
+        # ------------------------------------------------
         "mitre_techniques": mitre_ids,
 
-        # -----------------------------
+        # ------------------------------------------------
         # Prediction
-        # -----------------------------
+        # ------------------------------------------------
         "prediction": prediction.next_step,
-
         "prediction_confidence": prediction.confidence,
-
         "predicted_techniques": prediction.predicted_techniques,
 
-        
-
-        # -----------------------------
+        # ------------------------------------------------
         # Recommendations
-        # -----------------------------
+        # ------------------------------------------------
         "recommendations": [
             recommendation.model_dump()
             for recommendation in recommendations
         ],
 
-        # -----------------------------
+        # ------------------------------------------------
         # Audit Trail
-        # -----------------------------
+        # ------------------------------------------------
         "audit_trail": audit_trail,
 
-        # -----------------------------
+        # ------------------------------------------------
         # Metadata
-        # -----------------------------
+        # ------------------------------------------------
         "updated_at": now.isoformat(),
     }
+
+    # ============================================================
+    # Replay Timeline (only for simulator)
+    # ============================================================
+
+    if recorder:
+        final_incident["pipeline"] = recorder.pipeline
+
+    # ============================================================
+    # Persist Incident
+    # ============================================================
 
     upsert_incident(
         final_incident,
