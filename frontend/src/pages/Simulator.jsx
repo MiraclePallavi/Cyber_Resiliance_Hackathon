@@ -1,207 +1,712 @@
-import { useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Play, Zap, CheckCircle2 } from 'lucide-react'
-import api from '../services/api'
+import { useState } from "react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  Zap,
+  ShieldAlert,
+  Play,
+  CheckCircle2,
+  Activity,
+  Target,
+  BrainCircuit,
+  Radio,
+} from "lucide-react";
 
-const SCENARIOS = [
-  {
-    id: 'INC-101',
-    label: 'APT29 — CBSE Credential Theft',
-    severity: 'critical',
-    desc: 'PowerShell → LSASS dump → Lateral Movement prediction',
-  },
-  {
-    id: 'INC-102',
-    label: 'BlackCat Ransomware — AIIMS DB',
-    severity: 'critical',
-    desc: 'File enumeration → Process discovery → Encryption imminent',
-  },
-  {
-    id: 'INC-103',
-    label: 'Sandworm — Power Grid OT Controller',
-    severity: 'high',
-    desc: 'Modbus anomaly → OT recon → SCADA disruption prediction',
-  },
-]
-
-const PIPELINE_STEPS = [
-  { action: 'Anomaly Detection',             agent: 'Behavior Engine',         detail: 'Isolation Forest scoring on network event features' },
-  { action: 'MITRE ATT&CK Mapping',          agent: 'MITRE Mapper',            detail: 'Mapping detected behaviors to technique IDs across kill chain' },
-  { action: 'Threat Intelligence Retrieval', agent: 'Threat Intelligence',     detail: 'FAISS semantic search across MITRE + CERT-In knowledge base' },
-  { action: 'AI Explanation Generated',      agent: 'Threat Intelligence',     detail: 'Groq LLM generating grounded investigation summary with citations' },
-  { action: 'Attack Progression Predicted',  agent: 'Prediction Engine',       detail: 'Kill-chain model forecasting attacker next step with confidence' },
-  { action: 'Recommendations Generated',     agent: 'Recommendation Engine',   detail: 'Evidence-backed containment actions created with MITRE citations' },
-]
+import api from "../services/api";
+import { useSimulation } from "../context/SimulationContext";
 
 const SEV_BADGE = {
-  critical: 'bg-red-50 text-red-600 border border-red-200',
-  high:     'bg-orange-50 text-orange-600 border border-orange-200',
-}
+  critical:
+    "bg-red-50 text-red-600 border border-red-200",
+
+  high:
+    "bg-orange-50 text-orange-600 border border-orange-200",
+
+  medium:
+    "bg-yellow-50 text-yellow-700 border border-yellow-200",
+
+  low:
+    "bg-green-50 text-green-600 border border-green-200",
+};
 
 export default function Simulator() {
-  const qc = useQueryClient()
-  const [selected, setSelected]     = useState(null)
-  const [visibleSteps, setVisible]  = useState(0)
-  const [done, setDone]             = useState(false)
-  const [confidence, setConfidence] = useState(null)
+
+  const sim = useSimulation();
+
+  const qc = useQueryClient();
+
+  const [visibleSteps, setVisibleSteps] =
+    useState(0);
+
+  const [done, setDone] = useState(false);
+
+  const [pipeline, setPipeline] =
+    useState([]);
+
+  const [summary, setSummary] =
+    useState(null);
 
   const replayMutation = useMutation({
-    mutationFn: id => api.post(`/simulator/replay/${id}`).then(r => r.data),
+
+    mutationFn: () =>
+      api
+        .post(
+          `/simulator/replay/${sim.currentAttack.id}`
+        )
+        .then((r) => r.data),
 
     onMutate: () => {
-      // Reset state and start step animation immediately
-      setVisible(0)
-      setDone(false)
-      setConfidence(null)
 
-      let current = 0
-      const timer = setInterval(() => {
-        current++
-        setVisible(current)
-        if (current >= PIPELINE_STEPS.length) clearInterval(timer)
-      }, 850)
+      setVisibleSteps(0);
+
+      setDone(false);
+
+      setPipeline([]);
+
+      setSummary(null);
+
     },
 
-    onSuccess: data => {
-      setConfidence(data?.confidence ?? null)
-      setDone(true)
-      qc.invalidateQueries(['dashboard'])
-      qc.invalidateQueries(['incidents'])
-      qc.invalidateQueries(['incident', selected])
+    onSuccess: (data) => {
+
+      setPipeline(data.pipeline || []);
+
+      setSummary(data);
+
+      let current = 0;
+
+      const timer = setInterval(() => {
+
+        current++;
+
+        setVisibleSteps(current);
+
+        if (current >= data.pipeline.length) {
+
+          clearInterval(timer);
+
+          setDone(true);
+
+        }
+
+      }, 850);
+
+      qc.invalidateQueries({
+        queryKey: ["dashboard"],
+      });
+
+      qc.invalidateQueries({
+        queryKey: ["incidents"],
+      });
+
     },
 
     onError: () => {
-      setDone(false)
-      alert('Replay failed — check backend logs.')
-    },
-  })
 
-  const isPending = replayMutation.isPending
+      alert(
+        "Replay failed. Check backend logs."
+      );
+
+    },
+
+  });
+
+  const canReplay =
+    !sim.running &&
+    sim.currentAttack;
 
   return (
-    <div className="max-w-4xl mx-auto p-6 space-y-6">
+
+    <div className="max-w-6xl mx-auto p-6 space-y-6">
 
       {/* Header */}
+
       <div>
-        <h1 className="text-xl font-bold text-primary flex items-center gap-2">
-          <Zap size={18} className="text-yellow-500" /> Attack Replay Simulator
-        </h1>
-        <p className="text-secondary text-sm mt-1">
-          Replay SentinelAI's complete reasoning pipeline for a simulated cyber attack
+
+        <div className="flex items-center gap-2">
+
+          <Zap
+            size={20}
+            className="text-yellow-500"
+          />
+
+          <h1 className="text-2xl font-bold text-primary">
+
+            SentinelAI Live Attack Simulator
+
+          </h1>
+
+        </div>
+
+        <p className="text-secondary text-sm mt-2">
+
+          Monitor a cyber attack in real time,
+          observe AI reasoning, and replay the
+          complete investigation pipeline after
+          containment.
+
         </p>
+
       </div>
 
-      {/* Scenario selector */}
-      <div className="space-y-3">
-        {SCENARIOS.map(s => (
+      {/* Current Attack */}
+
+      {sim.currentAttack && (
+
+        <div className="bg-card border border-border rounded-2xl shadow-card p-6">
+
+          <div className="flex justify-between items-start">
+
+            <div>
+
+              <div className="flex items-center gap-3">
+
+                <ShieldAlert
+                  className="text-red-500"
+                  size={22}
+                />
+
+                <h2 className="text-lg font-semibold text-primary">
+
+                  {sim.currentAttack.name}
+
+                </h2>
+
+                <span
+                  className={`px-3 py-1 rounded-full text-xs font-semibold ${
+                    SEV_BADGE[
+                      sim.currentAttack.severity
+                    ]
+                  }`}
+                >
+                  {sim.currentAttack.severity.toUpperCase()}
+                </span>
+
+              </div>
+
+              <p className="text-secondary text-sm mt-2">
+
+                {sim.currentAttack.title}
+
+              </p>
+
+            </div>
+
+            <div className="text-right">
+
+              <div className="text-xs text-muted">
+
+                Target
+
+              </div>
+
+              <div className="font-semibold text-primary">
+
+                {sim.currentAttack.target}
+
+              </div>
+
+            </div>
+
+          </div>
+
+        </div>
+
+      )}
+            {/* Live Attack Dashboard */}
+
+      <div className="grid lg:grid-cols-4 gap-4">
+
+        {/* Threat Level */}
+
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-card">
+
+          <div className="flex items-center gap-2 mb-3">
+
+            <Radio
+              size={16}
+              className={
+                sim.running
+                  ? "text-red-500 animate-pulse"
+                  : "text-green-500"
+              }
+            />
+
+            <span className="text-sm font-semibold text-primary">
+              Threat Level
+            </span>
+
+          </div>
+
           <div
-            key={s.id}
-            onClick={() => {
-              if (isPending) return
-              setSelected(s.id)
-              setVisible(0)
-              setDone(false)
-              setConfidence(null)
-            }}
-            className={`rounded-2xl border p-4 cursor-pointer transition shadow-card ${
-              selected === s.id
-                ? 'border-primary bg-primary/5'
-                : 'border-border bg-card hover:border-primary/30 hover:shadow-md'
-            } ${isPending ? 'opacity-50 cursor-not-allowed' : ''}`}
+            className={`text-3xl font-bold ${
+              sim.threat === "HIGH"
+                ? "text-red-600"
+                : sim.threat === "MEDIUM"
+                ? "text-orange-500"
+                : "text-green-600"
+            }`}
           >
-            <div className="flex items-start gap-3">
-              {selected === s.id && (
-                <CheckCircle2 size={16} className="text-primary mt-0.5 shrink-0" />
-              )}
-              <div>
-                <div className="flex gap-2 items-center flex-wrap mb-0.5">
-                  <span className="text-primary font-semibold text-sm">{s.label}</span>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${SEV_BADGE[s.severity]}`}>
-                    {s.severity}
-                  </span>
-                </div>
-                <p className="text-xs text-muted">{s.id} · {s.desc}</p>
-              </div>
-            </div>
+            {sim.threat}
           </div>
-        ))}
+
+          <div className="mt-4 w-full h-2 rounded-full bg-border overflow-hidden">
+
+            <div
+              className={`h-full transition-all duration-700 ${
+                sim.threat === "HIGH"
+                  ? "bg-red-500 w-full"
+                  : sim.threat === "MEDIUM"
+                  ? "bg-orange-500 w-2/3"
+                  : "bg-green-500 w-1/3"
+              }`}
+            />
+
+          </div>
+
+        </div>
+
+        {/* Current Stage */}
+
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-card">
+
+          <div className="flex items-center gap-2 mb-3">
+
+            <Activity
+              size={16}
+              className="text-info"
+            />
+
+            <span className="text-sm font-semibold text-primary">
+              Current Stage
+            </span>
+
+          </div>
+
+          <div className="text-xl font-bold text-primary capitalize">
+
+            {sim.stage.replaceAll("_", " ")}
+
+          </div>
+
+          <p className="text-xs text-secondary mt-3">
+
+            Live attack progression
+
+          </p>
+
+        </div>
+
+        {/* Confidence */}
+
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-card">
+
+          <div className="flex items-center gap-2 mb-3">
+
+            <Target
+              size={16}
+              className="text-info"
+            />
+
+            <span className="text-sm font-semibold text-primary">
+              Confidence
+            </span>
+
+          </div>
+
+          <div className="text-3xl font-bold text-primary">
+
+            {sim.confidence}%
+
+          </div>
+
+          <div className="mt-4 h-2 bg-border rounded-full overflow-hidden">
+
+            <div
+              className="bg-info h-full transition-all duration-700"
+              style={{
+                width: `${sim.confidence}%`,
+              }}
+            />
+
+          </div>
+
+        </div>
+
+        {/* Prediction */}
+
+        <div className="bg-card border border-border rounded-2xl p-5 shadow-card">
+
+          <div className="flex items-center gap-2 mb-3">
+
+            <BrainCircuit
+              size={16}
+              className="text-purple-500"
+            />
+
+            <span className="text-sm font-semibold text-primary">
+              AI Prediction
+            </span>
+
+          </div>
+
+          <div className="text-lg font-semibold text-primary">
+
+            {sim.prediction || "Predicting..."}
+
+          </div>
+
+          <p className="text-xs text-secondary mt-3">
+
+            Forecast generated by SentinelAI
+
+          </p>
+
+        </div>
+
       </div>
 
-      {/* Run button */}
-      <button
-        disabled={!selected || isPending}
-        onClick={() => replayMutation.mutate(selected)}
-        className="flex items-center gap-2 px-6 py-3 rounded-2xl font-semibold text-white transition disabled:opacity-40 shadow-md"
-        style={{ background: '#1f1f1f' }}
-      >
-        <Play size={15} />
-        {isPending ? 'Running AI Pipeline...' : 'Replay Attack Scenario'}
-      </button>
+      {/* Live Timeline */}
 
-      {/* Pipeline steps — animated reveal */}
-      {(isPending || done) && visibleSteps > 0 && (
+      <div className="bg-card border border-border rounded-2xl shadow-card p-5">
+
+        <div className="flex items-center justify-between mb-5">
+
+          <h2 className="font-semibold text-primary">
+
+            Live Attack Timeline
+
+          </h2>
+
+          {sim.running ? (
+
+            <span className="text-xs text-red-600 animate-pulse font-semibold">
+
+              LIVE
+
+            </span>
+
+          ) : (
+
+            <span className="text-xs text-green-600 font-semibold">
+
+              Completed
+
+            </span>
+
+          )}
+
+        </div>
+
         <div className="space-y-3">
-          <h2 className="text-sm font-semibold text-primary">Pipeline Execution</h2>
-          {PIPELINE_STEPS.slice(0, visibleSteps).map((step, i) => (
-            <div
-              key={i}
-              className="bg-card border border-border rounded-2xl p-4 shadow-card flex items-start gap-4"
-            >
-              {/* Step number badge */}
-              <div className="w-7 h-7 rounded-full bg-green-50 border border-green-200 flex items-center justify-center shrink-0 mt-0.5">
-                <span className="text-green-600 text-xs font-bold">{i + 1}</span>
-              </div>
 
-              {/* Content */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2 flex-wrap">
-                  <span className="text-primary text-sm font-semibold">{step.action}</span>
-                  <span className="text-xs bg-surface border border-border text-secondary px-2 py-0.5 rounded-full">
-                    {step.agent}
-                  </span>
-                  <span className="text-xs text-info font-semibold ml-auto">
-                    {done && confidence != null
-                      ? `${Math.round(confidence * 100)}%`
-                      : i < visibleSteps - 1
-                        ? '✓'
-                        : '...'}
-                  </span>
-                </div>
-                <p className="text-xs text-muted mt-1">{step.detail}</p>
-              </div>
+          {sim.logs.length === 0 && (
+
+            <div className="text-sm text-muted">
+
+              Waiting for attack events...
+
             </div>
+
+          )}
+
+          {sim.logs.map((log, index) => (
+
+            <div
+              key={index}
+              className="flex items-start gap-3 p-3 rounded-xl border border-border bg-surface"
+            >
+
+              <div className="w-3 h-3 rounded-full bg-info mt-1 animate-pulse" />
+
+              <div className="flex-1">
+
+                <div className="text-xs text-muted">
+
+                  {log.time}
+
+                </div>
+
+                <div className="text-sm text-primary mt-1">
+
+                  {log.message}
+
+                </div>
+
+              </div>
+
+            </div>
+
           ))}
+
         </div>
+
+      </div>
+            {/* Live MITRE Techniques */}
+
+      <div className="bg-card border border-border rounded-2xl shadow-card p-5">
+
+        <div className="flex items-center justify-between mb-5">
+
+          <h2 className="font-semibold text-primary">
+            Live MITRE ATT&CK Mapping
+          </h2>
+
+          <span className="text-xs text-secondary">
+            {sim.mitreTechniques.length} Techniques
+          </span>
+
+        </div>
+
+        <div className="flex flex-wrap gap-3">
+
+          {sim.mitreTechniques.length === 0 ? (
+
+            <div className="text-sm text-muted">
+              Waiting for attack behaviour...
+            </div>
+
+          ) : (
+
+            sim.mitreTechniques.map((technique) => (
+
+              <a
+                key={technique}
+                href={`https://attack.mitre.org/techniques/${technique.replace(".", "/")}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-4 py-2 rounded-xl border border-red-200 bg-red-50 text-red-600 font-mono text-sm font-semibold hover:bg-red-100 transition animate-pulse"
+              >
+                {technique}
+              </a>
+
+            ))
+
+          )}
+
+        </div>
+
+      </div>
+
+      {/* Replay */}
+
+      <div className="bg-card border border-border rounded-2xl shadow-card p-5">
+
+        <div className="flex items-center justify-between">
+
+          <div>
+
+            <h2 className="font-semibold text-primary">
+              AI Replay
+            </h2>
+
+            <p className="text-sm text-secondary mt-1">
+
+              {sim.running
+                ? "Replay becomes available after containment."
+                : "Replay SentinelAI reasoning pipeline using backend AI."}
+
+            </p>
+
+          </div>
+
+          <button
+            disabled={!canReplay || replayMutation.isPending}
+            onClick={() => replayMutation.mutate()}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl text-white font-semibold transition disabled:opacity-40 shadow-md"
+            style={{ background: "#1f1f1f" }}
+          >
+
+            <Play size={15} />
+
+            {replayMutation.isPending
+              ? "Running..."
+              : "Replay AI Pipeline"}
+
+          </button>
+
+        </div>
+
+      </div>
+
+      {/* Backend Pipeline */}
+
+      {(replayMutation.isPending || done) &&
+        visibleSteps > 0 && (
+
+          <div className="space-y-3">
+
+            <h2 className="font-semibold text-primary">
+
+              Backend Pipeline Execution
+
+            </h2>
+
+            {pipeline
+              .slice(0, visibleSteps)
+              .map((step, index) => (
+
+                <div
+                  key={index}
+                  className="bg-card border border-border rounded-2xl shadow-card p-4 flex gap-4"
+                >
+
+                  <div className="w-8 h-8 rounded-full bg-green-50 border border-green-200 flex items-center justify-center">
+
+                    <span className="text-xs font-bold text-green-600">
+
+                      {index + 1}
+
+                    </span>
+
+                  </div>
+
+                  <div className="flex-1">
+
+                    <div className="flex items-center gap-2 flex-wrap">
+
+                      <span className="font-semibold text-primary">
+
+                        {step.action}
+
+                      </span>
+
+                      <span className="text-xs bg-surface border border-border rounded-full px-2 py-1 text-secondary">
+
+                        {step.agent}
+
+                      </span>
+
+                      <span className="ml-auto text-xs text-green-600 font-semibold">
+
+                        {done
+                          ? "✓"
+                          : index < visibleSteps - 1
+                          ? "✓"
+                          : "Running"}
+
+                      </span>
+
+                    </div>
+
+                    <p className="text-xs text-muted mt-2">
+
+                      {step.details || step.detail}
+
+                    </p>
+
+                  </div>
+
+                </div>
+
+              ))}
+
+          </div>
+
+        )}
+
+      {/* Replay Summary */}
+
+      {done && summary && (
+
+        <div className="bg-green-50 border border-green-200 rounded-2xl shadow-card p-5">
+
+          <div className="flex items-center gap-2">
+
+            <CheckCircle2
+              size={18}
+              className="text-green-600"
+            />
+
+            <h2 className="font-semibold text-green-700">
+
+              Replay Completed
+
+            </h2>
+
+          </div>
+
+          <div className="grid grid-cols-2 gap-5 mt-5">
+
+            <div>
+
+              <div className="text-xs text-green-600 uppercase">
+
+                Prediction
+
+              </div>
+
+              <div className="font-semibold text-primary mt-1">
+
+                {summary.prediction}
+
+              </div>
+
+            </div>
+
+            <div>
+
+              <div className="text-xs text-green-600 uppercase">
+
+                Confidence
+
+              </div>
+
+              <div className="font-semibold text-primary mt-1">
+
+                {Math.round(
+                  (summary.confidence || 0) * 100
+                )}
+                %
+
+              </div>
+
+            </div>
+
+          </div>
+
+          {summary.recommendations?.length > 0 && (
+
+            <div className="mt-6">
+
+              <div className="text-sm font-semibold text-primary mb-3">
+
+                Recommendations
+
+              </div>
+
+              <ul className="space-y-2">
+
+                {summary.recommendations.map((item, index) => (
+
+                  <li
+                    key={index}
+                    className="text-sm text-secondary flex gap-2"
+                  >
+
+                    <span className="text-green-600">
+
+                      •
+
+                    </span>
+
+                    {item}
+
+                  </li>
+
+                ))}
+
+              </ul>
+
+            </div>
+
+          )}
+
+        </div>
+
       )}
 
-      {/* Loading indicator while steps haven't started yet */}
-      {isPending && visibleSteps === 0 && (
-        <div className="rounded-2xl border border-border bg-card p-5 text-center shadow-card">
-          <div className="flex items-center justify-center gap-2 text-secondary text-sm">
-            <div className="w-1.5 h-1.5 bg-info rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
-            <div className="w-1.5 h-1.5 bg-info rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
-            <div className="w-1.5 h-1.5 bg-info rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
-            <span className="ml-2">Initialising SentinelAI pipeline...</span>
-          </div>
-        </div>
-      )}
-
-      {/* Completion card */}
-      {done && (
-        <div className="rounded-2xl border border-green-200 bg-green-50 p-5 shadow-card">
-          <div className="text-green-700 font-semibold text-sm flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-green-600" />
-            Replay Completed Successfully
-          </div>
-          <p className="text-green-600 text-xs mt-1.5">
-            All {PIPELINE_STEPS.length} AI agents completed.
-            {confidence != null && ` Confidence: ${Math.round(confidence * 100)}%`}
-          </p>
-          <p className="text-muted text-xs mt-1">
-            Open /incidents/{selected} to review the updated incident record.
-          </p>
-        </div>
-      )}
     </div>
-  )
+
+  );
+
 }

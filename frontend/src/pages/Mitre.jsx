@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import api from '../services/api'
+import { useSimulation } from "../context/SimulationContext";
 
 const TACTICS = [
   { id: 'reconnaissance',       label: 'Recon'          },
@@ -53,11 +54,23 @@ export default function Mitre() {
     queryKey: ['incidents'],
     queryFn: () => api.get('/incidents/').then(r => r.data),
   })
+const sim = useSimulation();
+const observed = { ...DEFAULT_OBSERVED };
 
-  const observed = { ...DEFAULT_OBSERVED }
-  incidents.forEach(inc =>
-    inc.mitre_techniques?.forEach(t => { observed[t] = inc.severity?.toLowerCase() || 'medium' })
-  )
+// Backend incidents
+incidents.forEach((inc) => {
+  inc.mitre_techniques?.forEach((technique) => {
+    observed[technique] =
+      inc.severity?.toLowerCase() || "medium";
+  });
+});
+
+// Live simulation
+if (sim.running) {
+  sim.mitreTechniques.forEach((technique) => {
+    observed[technique] = "critical";
+  });
+}
 
   return (
     <div className="p-6 space-y-6">
@@ -66,10 +79,47 @@ export default function Mitre() {
       <div>
         <h1 className="text-xl font-bold text-primary">MITRE ATT&CK Coverage</h1>
         <p className="text-secondary text-sm mt-0.5">
-          {Object.keys(observed).length} techniques · {incidents.length} active incidents
+          {Object.keys(observed).length} techniques ·
+{" "}
+{incidents.length + (sim.running ? 1 : 0)}
+{" "}
+active incidents
         </p>
       </div>
+{sim.running && (
+  <div className="bg-red-50 border border-red-200 rounded-2xl p-4">
 
+    <div className="flex justify-between items-center">
+
+      <div>
+
+        <h3 className="font-semibold text-red-700">
+          Live MITRE Detection
+        </h3>
+
+        <p className="text-sm text-red-600 mt-1">
+          {sim.currentAttack?.name} is progressing through the
+          MITRE ATT&CK kill chain.
+        </p>
+
+      </div>
+
+      <div className="text-right">
+
+        <div className="text-xs uppercase text-red-500">
+          Stage
+        </div>
+
+        <div className="font-bold text-red-700">
+          {sim.stage}
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+)}
       {/* Legend */}
       <div className="flex gap-3 text-xs">
         {Object.entries(LEGEND).map(([sev, cls]) => (
@@ -100,7 +150,14 @@ export default function Mitre() {
                     <a key={tid}
                       href={`https://attack.mitre.org/techniques/${tid.replace('.', '/')}`}
                       target="_blank" rel="noopener noreferrer"
-                      className={`block text-center text-xs font-mono px-1 py-1.5 rounded-lg border transition ${CHIP[sev] || ''}`}>
+                      className={`block text-center text-xs font-mono px-1 py-1.5 rounded-lg border transition ${
+  CHIP[sev] || ""
+} ${
+  sim.running &&
+  sim.mitreTechniques.includes(tid)
+    ? "animate-pulse ring-2 ring-red-400"
+    : ""
+}`}>
                       {tid}
                     </a>
                   ))}
@@ -115,7 +172,14 @@ export default function Mitre() {
       <div className="bg-card border border-border rounded-2xl p-5 shadow-card">
         <h2 className="text-sm font-semibold text-primary mb-4">Observed Techniques Summary</h2>
         <div className="grid grid-cols-3 gap-2">
-          {Object.entries(observed).map(([tid, sev]) => (
+          {Object.entries(observed)
+  .sort(([a], [b]) => {
+    const activeA = sim.mitreTechniques.includes(a);
+    const activeB = sim.mitreTechniques.includes(b);
+
+    if (activeA === activeB) return 0;
+    return activeA ? -1 : 1;
+  }).map(([tid, sev]) => (
             <div key={tid} className="flex items-center gap-2.5 p-3 rounded-xl bg-surface border border-border">
               <span className={`text-xs font-mono font-bold px-2 py-0.5 rounded-lg border ${CHIP[sev] || 'text-secondary border-border'}`}>
                 {tid}
