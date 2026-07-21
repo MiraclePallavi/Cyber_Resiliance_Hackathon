@@ -99,7 +99,7 @@ export default function Sidebar() {
           <Shield size={16} className="text-white" />
         </div>
         <div>
-          <div className="text-white font-semibold text-sm leading-none">SentinelAI</div>
+          <div className="text-white font-semibold text-sm leading-none">Sentilix</div>
           <div className="text-white/40 text-xs mt-0.5">Cyber Defense</div>
         </div>
       </div>
