@@ -4,7 +4,7 @@ import { AuthProvider, useAuth } from './context/AuthContext'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query' 
 
 import Login from './pages/Login'
-import Signup from './pages/Signup'
+import Signup from './pages/SignUp'
 import Dashboard from './pages/Dashboard'
 
 // 👈 2. Initialize the Query Client outside of your component
