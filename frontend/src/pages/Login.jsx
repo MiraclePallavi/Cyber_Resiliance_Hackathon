@@ -215,7 +215,7 @@ export default function Login() {
           <div className="p-2 bg-white/10 rounded-xl">
             <Shield size={22} className="text-white" />
           </div>
-          <span className="text-white font-semibold text-lg">SentinelAI</span>
+          <span className="text-white font-semibold text-lg">Sentilix</span>
         </div>
         <div>
           <h1 className="text-4xl font-bold text-white leading-tight mb-4">
@@ -249,7 +249,7 @@ export default function Login() {
           {/* Mobile logo */}
           <div className="flex items-center gap-2 mb-8 lg:hidden">
             <Shield size={22} className="text-primary" />
-            <span className="font-semibold text-lg text-primary">SentinelAI</span>
+            <span className="font-semibold text-lg text-primary">Sentilix</span>
           </div>
 
           <h2 className="text-2xl font-bold text-primary mb-1">Sign in</h2>
