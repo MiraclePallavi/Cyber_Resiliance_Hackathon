@@ -9,7 +9,7 @@
 ![MongoDB](https://img.shields.io/badge/MongoDB-Atlas-green)
 ![MITRE ATT&CK](https://img.shields.io/badge/MITRE-ATT%26CK-red)
 ![RAG](https://img.shields.io/badge/RAG-FAISS-orange)
-![License](https://img.shields.io/badge/License-MIT-blue)
+
 
 </p>
 
@@ -211,7 +211,6 @@ Every decision is recorded inside an audit trail.
 ## Security Knowledge Base
 
 - MITRE ATT&CK Enterprise
-- CERT-In Advisories
 - Threat Intelligence Documents
 
 ---
