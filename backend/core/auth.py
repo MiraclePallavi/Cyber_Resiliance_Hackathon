@@ -29,12 +29,9 @@ def get_current_user(access_token: str | None = Cookie(None)):
         else:
             token = access_token
 
-        # 2. Leverage your existing verification engine!
-        # This automatically validates expiration, secret key, and algorithm signatures.
         email = decode_token(token)
             
     except HTTPException:
-        # Pass through your internal security module exceptions cleanly
         raise credentials_exception
     except Exception as e:
         logger.warning(f"Unexpected session failure: {e}")

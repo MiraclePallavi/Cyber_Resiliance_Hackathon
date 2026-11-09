@@ -23,19 +23,14 @@ def train_isolation_forest(
     output_dir = output_dir or MODELS_DIR
     output_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. FIX: Handle the missing JSON file gracefully if it was deleted
     if config is None:
         try:
             config = load_feature_config()
         except Exception:
-            logger.info("ℹ️ No existing feature_config.json found. Using default ML hyperparameters.")
+            logger.info("No existing feature_config.json found. Using default ML hyperparameters.")
             config = {"contamination": 0.05, "random_state": 42}
 
-    # 2. Extract actual available columns from the dataset
     columns = list(features_df.columns)
-    
-    # 3. SPEED FIX: Downsample data if it's massive so your laptop doesn't freeze
-    # Isolation Forest natively performs best on smaller random sub-samples!
     MAX_TRAINING_SAMPLES = 100000
     if len(features_df) > MAX_TRAINING_SAMPLES:
         logger.info(f"⚡ Downsampling dataset from {len(features_df)} to {MAX_TRAINING_SAMPLES} rows for hyper-fast training...")
@@ -43,16 +38,15 @@ def train_isolation_forest(
     else:
         matrix = features_df.copy()
     
-    # 4. Fit the Scaler and Model
     logger.info("🌲 Fitting StandardScaler and training Isolation Forest...")
     scaler = StandardScaler()
     scaled = scaler.fit_transform(matrix)
 
     model = IsolationForest(
-        n_estimators=100, # 100 trees is optimal and highly efficient
-        contamination=config.get("contamination", 0.05),
+        n_estimators=100, 
+        contamination=config.get("contamination", 0.15),
         random_state=config.get("random_state", 42),
-        n_jobs=-1,        # Use all CPU cores
+        n_jobs=-1,        
     )
     model.fit(scaled)
 
@@ -80,10 +74,8 @@ def train_isolation_forest(
 
 if __name__ == "__main__":
     import sys
-    # Assume your main block looks similar to this:
     logger.info("🚀 Starting Anomaly Detection Trainer...")
     
-    # Simple check to find features file
     features_path = Path("datasets/features/features.csv")
     if not features_path.exists():
         logger.error(f"❌ Could not find dataset at {features_path}")

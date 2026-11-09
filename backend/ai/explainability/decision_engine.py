@@ -1,12 +1,3 @@
-"""Central AI decision engine for SentinelAI.
-
-Responsible for:
-- Computing overall AI confidence
-- Determining incident severity
-- Detecting conflicting evidence
-- Producing an explainable decision summary
-"""
-
 from __future__ import annotations
 
 from backend.ai.config import CONFIDENCE_WEIGHTS
@@ -19,9 +10,7 @@ from backend.ai.schemas import (
 )
 
 
-# -------------------------------------------------------------------
 # Asset criticality mapping
-# -------------------------------------------------------------------
 
 CRITICALITY_SCORES = {
     "critical": 0.95,
@@ -31,9 +20,7 @@ CRITICALITY_SCORES = {
 }
 
 
-# -------------------------------------------------------------------
 # Confidence label
-# -------------------------------------------------------------------
 
 def confidence_label(score: float) -> str:
     if score >= 0.90:
@@ -46,10 +33,7 @@ def confidence_label(score: float) -> str:
         return "Low"
     return "Very Low"
 
-
-# -------------------------------------------------------------------
 # Confidence computation
-# -------------------------------------------------------------------
 
 def compute_confidence(
     behavior_score: float,
@@ -93,9 +77,7 @@ def compute_confidence(
     )
 
 
-# -------------------------------------------------------------------
 # Severity calculation
-# -------------------------------------------------------------------
 
 def severity_from_scores(
     confidence: ConfidenceBreakdown,
@@ -159,10 +141,7 @@ def build_explanation(
         + "."
     )
 
-
-# -------------------------------------------------------------------
 # Conflict detection
-# -------------------------------------------------------------------
 
 def detect_conflicting_evidence(
     behavior_score: float,
@@ -183,9 +162,7 @@ def detect_conflicting_evidence(
     return False
 
 
-# -------------------------------------------------------------------
 # Decision output
-# -------------------------------------------------------------------
 
 def build_decision_engine_output(
     confidence: ConfidenceBreakdown,

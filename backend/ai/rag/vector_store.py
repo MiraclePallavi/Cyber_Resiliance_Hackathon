@@ -22,9 +22,7 @@ class VectorStore:
         self.documents: list[dict] = []
         self._loaded = False
 
-    # --------------------------------------------------
     # Markdown ingestion
-    # --------------------------------------------------
 
     def _load_markdown_folder(
         self,

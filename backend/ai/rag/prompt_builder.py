@@ -1,4 +1,4 @@
-"""LLM prompt construction for RAG (template-based for hackathon MVP)."""
+
 
 from __future__ import annotations
 

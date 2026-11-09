@@ -1,0 +1,7 @@
+.git
+.env
+backend/.env
+frontend
+notebooks
+datasets
+**/__pycache__

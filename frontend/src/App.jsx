@@ -1,13 +1,12 @@
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
-// 👈 1. Import the React Query tools
+
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query' 
 
 import Login from './pages/Login'
 import Signup from './pages/SignUp'
 import Dashboard from './pages/Dashboard'
 
-// 👈 2. Initialize the Query Client outside of your component
 const queryClient = new QueryClient()
 
 function ProtectedRoute({ children }) {
@@ -26,7 +25,6 @@ function ProtectedRoute({ children }) {
 
 export default function App() {
   return (
-    // 👈 3. Wrap your entire application inside the QueryClientProvider
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>

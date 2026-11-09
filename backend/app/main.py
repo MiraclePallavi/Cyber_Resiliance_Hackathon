@@ -18,7 +18,7 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
-import websocket
+
 from backend.core.config import settings
 from backend.api import (
     health,
@@ -39,16 +39,13 @@ from backend.websocket import events
 
 app = FastAPI(title="SentinelAI API", version="1.0.0")
 
-# 🧼 Sanitize origins dynamically to guarantee trailing-slash issues don't block the cookie
 raw_origins = [
     settings.FRONTEND_URL,
-    "http://localhost:5173",  # Vite default
-    "http://localhost:3000",  # CRA default
+    "http://localhost:5173",  
+    "http://localhost:3000", 
     "http://127.0.0.1:5173",
     "http://127.0.0.1:3000",
 ]
-
-# Strip trailing slashes out of any URLs coming from your config variables
 cors_origins = [url.rstrip("/") for url in raw_origins if url]
 
 app.add_middleware(

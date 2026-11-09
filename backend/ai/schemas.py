@@ -120,7 +120,6 @@ class DecisionEngineOutput(BaseModel):
     prediction: str | None = None
     conflicting_evidence: bool = False
 
-    # New fields
     explanation: str
     confidence_label: str
 
@@ -140,7 +139,6 @@ class InvestigationSummary(BaseModel):
 
 
 class IncidentOutput(BaseModel):
-    """Full incident object produced by the AI pipeline."""
 
     id: str
     severity: Severity

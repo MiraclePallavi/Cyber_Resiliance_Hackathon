@@ -4,7 +4,9 @@ from datetime import datetime
 
 from fastapi import APIRouter, HTTPException
 
+from backend.ai.agents.orchestrator import run_pipeline
 from backend.database.repositories.incident_repository import get_by_id
+
 
 router = APIRouter(
     prefix="/reports",
@@ -12,24 +14,44 @@ router = APIRouter(
 )
 
 
-@router.get("/{incident_id}")
-def generate_report(incident_id: str):
+# ============================================================
+# Report Builder
+# ============================================================
+
+def build_report(incident: dict) -> dict:
     """
-    Generate a comprehensive AI incident report in Markdown.
+    Build a Markdown report from the currently processed
+    incident data.
+
+    This function only formats data.
+    It does not run the AI pipeline.
     """
 
-    incident = get_by_id(incident_id)
+    generated_at = datetime.utcnow()
 
-    if incident is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Incident not found",
-        )
+    recommendations = incident.get(
+        "recommendations",
+        [],
+    )
 
-    recommendations = incident.get("recommendations", [])
-    audit_trail = incident.get("audit_trail", [])
-    mitre = incident.get("mitre_techniques", [])
-    predicted = incident.get("predicted_techniques", [])
+    audit_trail = incident.get(
+        "audit_trail",
+        [],
+    )
+
+    mitre = incident.get(
+        "mitre_techniques",
+        [],
+    )
+
+    predicted = incident.get(
+        "predicted_techniques",
+        [],
+    )
+
+    # --------------------------------------------------------
+    # Recommendations
+    # --------------------------------------------------------
 
     recommendation_md = "\n".join(
         [
@@ -45,12 +67,22 @@ def generate_report(incident_id: str):
 
 **Evidence**
 
-{chr(10).join([f"- {e}" for e in r.get("evidence_refs", r.get("evidence", []))]) or "- None"}
+{chr(10).join(
+    f"- {e}"
+    for e in r.get(
+        "evidence_refs",
+        r.get("evidence", []),
+    )
+) or "- None"}
 
 """
             for i, r in enumerate(recommendations)
         ]
     )
+
+    # --------------------------------------------------------
+    # Audit trail
+    # --------------------------------------------------------
 
     audit_md = "\n".join(
         [
@@ -60,33 +92,60 @@ def generate_report(incident_id: str):
 
 - **Agent:** {step.get('agent', '-')}
 
-- **Confidence:** {int(float(step.get('confidence',0))*100)}%
+- **Confidence:** {int(
+    float(step.get('confidence', 0)) * 100
+)}%
 
-- **Timestamp:** {step.get('timestamp','-')}
+- **Timestamp:** {step.get('timestamp', '-')}
 """
             for step in audit_trail
         ]
     )
 
+    # --------------------------------------------------------
+    # MITRE techniques
+    # --------------------------------------------------------
+
+    mitre_md = "\n".join(
+        f"- **{technique}**"
+        for technique in mitre
+    ) or "- None"
+
+    # --------------------------------------------------------
+    # Predicted techniques
+    # --------------------------------------------------------
+
+    predicted_md = "\n".join(
+        f"- {technique}"
+        for technique in predicted
+    ) or "- None"
+
+    # --------------------------------------------------------
+    # Full report
+    # --------------------------------------------------------
+
     report = f"""# SentinelAI Incident Report
 
 ---
 
-## Report Metadata
+# Report Metadata
 
 | Field | Value |
 |-------|-------|
-| Generated | {datetime.utcnow().strftime('%Y-%m-%d %H:%M UTC')} |
-| Incident ID | {incident.get('incident_id','-')} |
-| Severity | {str(incident.get('severity','-')).upper()} |
-| Status | {incident.get('status','-').upper()} |
-| AI Confidence | {int(float(incident.get('confidence',0))*100)}% |
+| Generated | {generated_at.strftime('%Y-%m-%d %H:%M:%S UTC')} |
+| Incident ID | {incident.get('incident_id', '-')} |
+| Severity | {str(incident.get('severity', '-')).upper()} |
+| Status | {str(incident.get('status', '-')).upper()} |
+| AI Confidence | {int(float(incident.get('confidence', 0)) * 100)}% |
 
 ---
 
 # Executive Summary
 
-{incident.get("ai_explanation","No AI explanation available.")}
+{incident.get(
+    "ai_explanation",
+    "No AI explanation available.",
+)}
 
 ---
 
@@ -94,11 +153,11 @@ def generate_report(incident_id: str):
 
 | Field | Value |
 |-------|-------|
-| Campaign | {incident.get('campaign','Unknown')} |
-| Campaign Confidence | {int(float(incident.get('campaign_confidence',0))*100)}% |
-| Behavior Score | {round(float(incident.get('behavior_score',0)),2)} |
-| Created | {incident.get('created_at','-')} |
-| Last Updated | {incident.get('updated_at','-')} |
+| Campaign | {incident.get('campaign', 'Unknown')} |
+| Campaign Confidence | {int(float(incident.get('campaign_confidence', 0)) * 100)}% |
+| Behavior Score | {round(float(incident.get('behavior_score', 0)), 2)} |
+| Created | {incident.get('created_at', '-')} |
+| Last Updated | {incident.get('updated_at', '-')} |
 
 ---
 
@@ -106,17 +165,17 @@ def generate_report(incident_id: str):
 
 | Field | Value |
 |-------|-------|
-| Asset | {incident.get('asset_name','-')} |
-| Asset ID | {incident.get('asset_id','-')} |
-| IP Address | {incident.get('asset_ip','-')} |
-| Department | {incident.get('asset_department','-')} |
-| Criticality | {str(incident.get('asset_criticality','-')).upper()} |
+| Asset | {incident.get('asset_name', '-')} |
+| Asset ID | {incident.get('asset_id', '-')} |
+| IP Address | {incident.get('asset_ip', '-')} |
+| Department | {incident.get('asset_department', '-')} |
+| Criticality | {str(incident.get('asset_criticality', '-')).upper()} |
 
 ---
 
 # MITRE ATT&CK Techniques
 
-{chr(10).join([f"- **{t}**" for t in mitre]) or "- None"}
+{mitre_md}
 
 ---
 
@@ -136,15 +195,17 @@ Knowledge retrieved from:
 
 ### Predicted Next Step
 
-**{incident.get('prediction','Unknown')}**
+**{incident.get('prediction', 'Unknown')}**
 
 Prediction Confidence:
 
-**{int(float(incident.get('prediction_confidence',0))*100)}%**
+**{int(float(
+    incident.get('prediction_confidence', 0)
+) * 100)}%**
 
-Estimated Future Techniques
+Estimated Future Techniques:
 
-{chr(10).join([f"- {t}" for t in predicted]) or "- None"}
+{predicted_md}
 
 ---
 
@@ -167,13 +228,15 @@ The AI pipeline analysed:
 - Behavioural anomalies
 - MITRE ATT&CK mappings
 - Threat intelligence retrieved using RAG
-- Historical attack progression
+- Attack progression
 - Campaign intelligence
 - Asset criticality
 
 Overall Incident Confidence:
 
-**{int(float(incident.get('confidence',0))*100)}%**
+**{int(float(
+    incident.get('confidence', 0)
+) * 100)}%**
 
 ---
 
@@ -195,7 +258,119 @@ This report was automatically generated by SentinelAI using:
 """
 
     return {
-        "incident_id": incident_id,
-        "generated_at": datetime.utcnow().isoformat(),
+        "incident_id": incident.get(
+            "incident_id",
+            "-",
+        ),
+        "generated_at": generated_at.isoformat(),
         "markdown": report,
     }
+
+
+# ============================================================
+# GET REPORT
+# ============================================================
+
+@router.get("/{incident_id}")
+def generate_report(
+    incident_id: str,
+):
+    """
+    Return a report using the currently stored incident data.
+
+    This endpoint does NOT rerun the AI pipeline.
+    """
+
+    incident = get_by_id(incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    return build_report(incident)
+
+
+# ============================================================
+# REGENERATE REPORT
+# ============================================================
+
+@router.post("/{incident_id}/regenerate")
+def regenerate_report(
+    incident_id: str,
+):
+    """
+    Rerun the complete SentinelAI pipeline and then
+    generate a fresh report from the updated incident.
+    """
+
+    incident = get_by_id(incident_id)
+
+    if incident is None:
+        raise HTTPException(
+            status_code=404,
+            detail="Incident not found",
+        )
+
+    try:
+        # Remove MongoDB ObjectId before passing the document
+        # through the AI pipeline.
+        incident.pop("_id", None)
+
+        # Start a fresh audit trail for this regeneration.
+        incident["audit_trail"] = []
+
+        # ----------------------------------------------------
+        # Rerun complete AI pipeline
+        #
+        # Behavior / MITRE
+        #       ↓
+        # RAG / FAISS
+        #       ↓
+        # Groq / Llama
+        #       ↓
+        # Prediction
+        #       ↓
+        # Recommendations
+        #       ↓
+        # Decision Engine
+        #       ↓
+        # MongoDB persistence
+        # ----------------------------------------------------
+
+        updated_incident = run_pipeline(
+            incident
+        )
+
+        if not updated_incident:
+            raise RuntimeError(
+                "AI pipeline returned no incident data."
+            )
+
+        # Make sure the regenerated incident has a
+        # current updated timestamp.
+        updated_incident["updated_at"] = (
+            datetime.utcnow().isoformat()
+        )
+
+        # Build the new report from the updated data.
+        return build_report(
+            updated_incident
+        )
+
+    except HTTPException:
+        raise
+
+    except Exception as exc:
+        print(
+            f"Report regeneration failed for "
+            f"{incident_id}: {exc}"
+        )
+
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                f"Report regeneration failed: {exc}"
+            ),
+        )

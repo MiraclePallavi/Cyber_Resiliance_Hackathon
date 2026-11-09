@@ -1,13 +1,3 @@
-"""
-LLM-backed RAG generator.
-
-Responsibilities
-----------------
-- Build prompts
-- Call the LLM
-- Handle failures gracefully
-- Provide AI explanations for SentinelAI
-"""
 
 from __future__ import annotations
 

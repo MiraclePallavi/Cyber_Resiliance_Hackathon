@@ -130,13 +130,9 @@ export default function Incidents() {
                 }`}
               >
 
-                {/* Incident ID */}
-
                 <td className="px-4 py-3 font-mono text-xs text-muted">
                   {inc.incident_id}
                 </td>
-
-                {/* Title */}
 
                 <td className="px-4 py-3 text-primary font-medium max-w-sm">
 
@@ -172,8 +168,6 @@ export default function Incidents() {
 
                 </td>
 
-                {/* Status */}
-
                 <td className="px-4 py-3">
 
                   <span
@@ -188,13 +182,9 @@ export default function Incidents() {
 
                 </td>
 
-                {/* Asset */}
-
                 <td className="px-4 py-3 text-secondary text-xs">
                   {inc.asset_name || "—"}
                 </td>
-
-                {/* Confidence */}
 
                 <td className="px-4 py-3">
 
@@ -232,15 +222,11 @@ export default function Incidents() {
 
                 </td>
 
-                {/* Campaign */}
-
                 <td className="px-4 py-3 text-secondary text-xs">
 
                   {inc.campaign || "—"}
 
                 </td>
-
-                {/* Time */}
 
                 <td className="px-4 py-3 text-muted text-xs">
 
@@ -249,9 +235,6 @@ export default function Incidents() {
                   ).toLocaleTimeString()}
 
                 </td>
-
-                {/* Arrow */}
-
                 <td className="px-4 py-3">
 
                   <ChevronRight

@@ -1,22 +1,11 @@
-"""
-Attack progression prediction engine.
 
-Predicts the most likely next attacker action using:
-- MITRE ATT&CK techniques
-- Known threat campaigns
-- Attack progression rules
-
-Author: SentinelAI
-"""
 
 from __future__ import annotations
 
 from backend.ai.schemas import Prediction
 
 
-# ---------------------------------------------------------------------
 # MITRE ATT&CK Progression Rules
-# ---------------------------------------------------------------------
 
 TECHNIQUE_PROGRESSIONS: dict[str, dict] = {
 
@@ -85,9 +74,7 @@ TECHNIQUE_PROGRESSIONS: dict[str, dict] = {
 }
 
 
-# ---------------------------------------------------------------------
 # Campaign Intelligence
-# ---------------------------------------------------------------------
 
 CAMPAIGN_RULES = {
 
@@ -119,21 +106,10 @@ def predict_next_step(
     mitre_techniques: list[str],
     campaign: str | None = None,
 ) -> Prediction:
-    """
-    Predict the attacker's most likely next step.
-
-    Priority:
-        1. Campaign intelligence
-        2. MITRE progression rules
-        3. Default fallback
-    """
+    
 
     predicted_techniques: list[str] = []
-
-    # ===============================================================
-    # Campaign-aware prediction
-    # ===============================================================
-
+   
     if campaign and campaign in CAMPAIGN_RULES:
 
         campaign_info = CAMPAIGN_RULES[campaign]
@@ -153,9 +129,7 @@ def predict_next_step(
             predicted_techniques=predicted_techniques,
         )
 
-    # ===============================================================
     # Technique progression
-    # ===============================================================
 
     best_rule: dict | None = None
 
@@ -185,9 +159,6 @@ def predict_next_step(
             predicted_techniques=predicted_techniques,
         )
 
-    # ===============================================================
-    # Fallback
-    # ===============================================================
 
     return Prediction(
         next_step="Continued Reconnaissance",

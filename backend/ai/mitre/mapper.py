@@ -1,5 +1,3 @@
-"""MITRE ATT&CK technique mapping from observed behaviors, backed by STIX JSON."""
-
 from __future__ import annotations
 import json
 from pathlib import Path

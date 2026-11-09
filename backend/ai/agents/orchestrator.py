@@ -96,13 +96,7 @@ def _estimate_mitre_confidence(
 def _estimate_rag_confidence(
     retrieved_docs,
 ) -> float:
-    """
-    Estimate confidence of retrieved intelligence.
-
-    NOTE:
-    This intentionally does NOT interpret FAISS
-    distances as probabilities.
-    """
+   
 
     if not retrieved_docs:
         return 0.50
@@ -116,23 +110,13 @@ def _estimate_rag_confidence(
     return 0.75
 
 
-# ============================================================
-# Main Pipeline
-# ============================================================
+# =========================================================
 
 def run_pipeline(
     incident: dict,
     recorder: ReplayRecorder | None = None,
 ) -> dict:
-    """
-    Execute the complete SentinelAI pipeline.
-
-    When a ReplayRecorder is supplied,
-    every AI stage is recorded for the
-    Attack Replay Simulator.
-
-    Existing endpoints remain unaffected.
-    """
+   
 
     now = datetime.utcnow()
 
@@ -421,63 +405,48 @@ def run_pipeline(
     # ============================================================
     # Build Final Incident
     # ============================================================
-        final_incident = {
-        **incident,
+    final_incident = {
+    **incident,
 
-        # ------------------------------------------------
-        # Decision Engine Output
-        # ------------------------------------------------
-        "severity": severity.value,
-        "confidence": confidence.overall,
-        "confidence_breakdown": confidence.model_dump(),
-        "decision": decision.model_dump(),
+    # Decision Engine Output
+    
+    "severity": severity.value,
+    "confidence": confidence.overall,
+    "confidence_breakdown": confidence.model_dump(),
+    "decision": decision.model_dump(),
 
-        # ------------------------------------------------
-        # AI Explanation
-        # ------------------------------------------------
-        "ai_explanation": explanation,
+    # AI Explanation
+    "ai_explanation": explanation,
 
-        # ------------------------------------------------
-        # MITRE
-        # ------------------------------------------------
-        "mitre_techniques": mitre_ids,
+    # MITRE
+    "mitre_techniques": mitre_ids,
 
-        # ------------------------------------------------
-        # Prediction
-        # ------------------------------------------------
-        "prediction": prediction.next_step,
-        "prediction_confidence": prediction.confidence,
-        "predicted_techniques": prediction.predicted_techniques,
+    # Prediction
+    "prediction": prediction.next_step,
+    "prediction_confidence": prediction.confidence,
+    "predicted_techniques": prediction.predicted_techniques,
 
-        # ------------------------------------------------
-        # Recommendations
-        # ------------------------------------------------
-        "recommendations": [
-            recommendation.model_dump()
-            for recommendation in recommendations
-        ],
+    # ------------------------------------------------
+    # Recommendations
+    # ------------------------------------------------
+    "recommendations": [
+        recommendation.model_dump()
+        for recommendation in recommendations
+    ],
 
-        # ------------------------------------------------
-        # Audit Trail
-        # ------------------------------------------------
-        "audit_trail": audit_trail,
+    # Audit Trail
+    "audit_trail": audit_trail,
 
-        # ------------------------------------------------
-        # Metadata
-        # ------------------------------------------------
-        "updated_at": now.isoformat(),
-    }
+    # Metadata
+    "updated_at": now.isoformat(),
+}
 
-    # ============================================================
     # Replay Timeline (only for simulator)
-    # ============================================================
 
     if recorder:
         final_incident["pipeline"] = recorder.pipeline
 
-    # ============================================================
     # Persist Incident
-    # ============================================================
 
     upsert_incident(
         final_incident,
